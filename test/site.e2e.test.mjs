@@ -81,21 +81,43 @@ test('the message and the rows replace each other', async (t) => {
   assert.deepEqual(hrefs(await harness.waitForRows(popup)), [url]);
   assert.ok(await messageHidden(popup));
 
-  for (const tabs of [[], [{}]]) {
-    await popup.evaluate((result) => { chrome.tabs.query = async () => result; }, tabs);
-    await popup.evaluate(() => { document.getElementById('message').textContent = ''; });
-    await rerun(popup);
-    await expectMessage(harness, popup, NO_SITE);
-  }
-  assert.deepEqual(harness.popupErrors(popup), []);
-
-  await popup.evaluate((page) => {
-    chrome.tabs.query = async () => [{ url: page }];
+  await popup.evaluate(() => {
     chrome.history.search = async () => { throw new Error('search failed'); };
-  }, url);
+  });
   await rerun(popup);
   await expectMessage(harness, popup, FAILED);
   const errors = harness.popupErrors(popup);
   assert.equal(errors.length, 1);
   assert.match(errors[0], /search failed/);
+});
+
+test('a tab without a readable address shows a message', async (t) => {
+  const harness = await useHarness(t);
+  await harness.visit('shop', '/', { title: 'Shop' });
+  for (const tabs of [[], [{}]]) {
+    const popup = await harness.openPopup();
+    await harness.waitForRows(popup);
+    await popup.evaluateOnNewDocument((result) => { chrome.tabs.query = async () => result; }, tabs);
+    await popup.reload();
+    await expectMessage(harness, popup, NO_SITE);
+    assert.deepEqual(harness.popupErrors(popup), []);
+  }
+});
+
+test('the popup keeps its site when the tab moves to another one', async (t) => {
+  const harness = await useHarness(t);
+  const shop = await harness.visit('shop', '/', { title: 'Shop' });
+  const popup = await harness.openPopup();
+  await harness.waitForRows(popup);
+  await harness.visit('news', '/', { title: 'News' });
+  assert.equal(await popup.evaluate(async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0].url), undefined);
+
+  const added = harness.sites.page('shop', '/added');
+  await popup.evaluate((url) => chrome.history.addUrl({ url }), added);
+  await rerun(popup);
+  assert.deepEqual(hrefs(await harness.waitForRows(popup, (rows) => rows.length === 2)), [added, shop]);
+  await popup.type('#search', 'added');
+  assert.deepEqual(hrefs(await harness.readRows(popup)), [added]);
+  assert.ok(await messageHidden(popup));
+  assert.deepEqual(harness.popupErrors(popup), []);
 });

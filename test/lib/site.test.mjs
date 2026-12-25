@@ -32,7 +32,7 @@ test('siteOf returns undefined for anything that is not a web page', () => {
   ]) assert.equal(siteOf(url), undefined, String(url));
 });
 
-test('itemsOfSite keeps the exact site, newest first, up to the limit', () => {
+test('itemsOfSite keeps the exact site, newest first, without a limit', () => {
   const urls = [
     'https://shop.example/old',
     'https://notshop.example/',
@@ -45,9 +45,8 @@ test('itemsOfSite keeps the exact site, newest first, up to the limit', () => {
   ];
   const items = urls.map((url, i) => ({ url, lastVisitTime: i }));
   assert.deepEqual(itemsOfSite(items, 'shop.example').map((item) => item.url), [urls[4], urls[2], urls[0]]);
-  assert.deepEqual(itemsOfSite(items, 'shop.example', 2).map((item) => item.url), [urls[4], urls[2]]);
   assert.deepEqual(itemsOfSite(items, 'shop.example:8443').map((item) => item.url), [urls[5]]);
 
   const many = Array.from({ length: 30 }, (_, i) => ({ url: `https://shop.example/${i}`, lastVisitTime: i }));
-  assert.deepEqual(itemsOfSite(many, 'shop.example').map((item) => item.lastVisitTime), Array.from({ length: 20 }, (_, i) => 29 - i));
+  assert.deepEqual(itemsOfSite(many, 'shop.example').map((item) => item.lastVisitTime), Array.from({ length: 30 }, (_, i) => 29 - i));
 });
