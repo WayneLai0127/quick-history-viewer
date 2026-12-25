@@ -22,6 +22,11 @@ test('Alt+1 opens the popup and there is no other command', () => {
   assert.deepEqual(readManifest(repoRoot).commands, { _execute_action: { suggested_key: { default: 'Alt+1' } } });
 });
 
+test('the extension asks only for history and the tab it is opened on', () => {
+  const { permissions, host_permissions: hosts, optional_permissions: optional, optional_host_permissions: optionalHosts } = readManifest(repoRoot);
+  assert.deepEqual([permissions, hosts, optional, optionalHosts], [['activeTab', 'history'], undefined, undefined, undefined]);
+});
+
 test('every icon is a PNG of the size it is listed under', () => {
   const { icons, action } = readManifest(repoRoot);
   for (const set of [icons, action.default_icon]) {

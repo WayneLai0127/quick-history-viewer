@@ -17,6 +17,17 @@ test('the real popup lists the visited pages of the current site', async (t) => 
   assert.deepEqual(harness.popupErrors(popup), []);
 });
 
+test('the popup can read the tab it is opened on and no other tab', async (t) => {
+  const harness = await useHarness(t);
+  const url = await harness.visit('shop', '/cart', { title: 'Shopping cart' });
+  await harness.visit('news', '/', { title: 'News', page: await harness.browser.newPage() });
+  const popup = await harness.openPopup();
+  await harness.waitForRows(popup);
+  const tabs = await popup.evaluate(() => chrome.tabs.query({}));
+  assert.deepEqual(tabs.map((tab) => [tab.index, tab.url, tab.title]), [[0, url, 'Shopping cart'], [1, undefined, undefined]]);
+  assert.deepEqual(harness.popupErrors(popup), []);
+});
+
 test('Chrome binds Alt+1 to opening the popup and knows no other command', async (t) => {
   const harness = await useHarness(t);
   const popup = await harness.openPopup();
