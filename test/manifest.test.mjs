@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cpSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { extensionAt, missingFiles, readManifest, referencedFiles, repoRoot, temporaryDirectory } from './harness/extension.mjs';
@@ -16,6 +16,31 @@ test('the manifest is version 3 and has the required fields', () => {
 test('the name and the tooltip are Quick History Viewer', () => {
   const { name, action } = readManifest(repoRoot);
   assert.deepEqual([name, action.default_title], ['Quick History Viewer', 'Quick History Viewer']);
+});
+
+test('the title of the popup document is the name of the extension', () => {
+  const { name, action } = readManifest(repoRoot);
+  const [, title] = readFileSync(path.join(repoRoot, action.default_popup), 'utf8').match(/<title>(.*?)<\/title>/);
+  assert.equal(title, name);
+});
+
+test('the manifest, the package and its lock file have the same version', () => {
+  const [{ version }, lock] = ['package.json', 'package-lock.json'].map((file) => JSON.parse(readFileSync(path.join(repoRoot, file), 'utf8')));
+  assert.deepEqual([version, lock.version, lock.packages[''].version], Array(3).fill(readManifest(repoRoot).version));
+});
+
+test('the files the README shows or links to exist', () => {
+  const readme = readFileSync(path.join(repoRoot, 'README.md'), 'utf8');
+  const files = [...readme.matchAll(/\]\(([^)]+)\)|\bsrc="([^"]+)"/g)].map(([, link, image]) => link ?? image).filter((link) => !/^[a-z]+:/.test(link));
+  assert.ok(files.length > 0);
+  assert.deepEqual(files.filter((file) => !existsSync(path.join(repoRoot, file))), []);
+});
+
+test('the extension has no code to send or store anything', () => {
+  for (const file of referencedFiles(repoRoot).filter((name) => name.endsWith('.js'))) {
+    const code = readFileSync(path.join(repoRoot, file), 'utf8');
+    assert.doesNotMatch(code, /\bfetch\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon|chrome\.storage|(local|session)Storage|indexedDB|document\.cookie/, file);
+  }
 });
 
 test('Alt+1 opens the popup and there is no other command', () => {
