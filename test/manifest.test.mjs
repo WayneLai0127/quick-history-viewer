@@ -13,7 +13,7 @@ test('the manifest is version 3 and has the required fields', () => {
   assert.ok(manifest.action.default_popup);
 });
 
-test('the extension is called Quick History Viewer everywhere', () => {
+test('the name and the tooltip are Quick History Viewer', () => {
   const { name, action } = readManifest(repoRoot);
   assert.deepEqual([name, action.default_title], ['Quick History Viewer', 'Quick History Viewer']);
 });
