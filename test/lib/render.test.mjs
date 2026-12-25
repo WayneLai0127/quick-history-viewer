@@ -19,18 +19,18 @@ test('product code does not use innerHTML or its relatives', () => {
   }
 });
 
-// Calls renderRows once per list on a new table, in the real popup page.
+// Calls renderRows once per list on a new <ul>, in the real popup page.
 const render = (popup, ...lists) => popup.evaluate(async (all) => {
   const { renderRows } = await import('/lib/render.js');
   const { formatVisitTime } = await import('/lib/time.js');
-  const table = document.createElement('table');
-  for (const items of all) renderRows(table, items);
+  const list = document.createElement('ul');
+  for (const items of all) renderRows(list, items);
   return {
-    html: table.innerHTML,
+    html: list.innerHTML,
     times: all.flat().map((item) => formatVisitTime(item.lastVisitTime)),
-    bodies: [...table.children].map((body) => `${body.tagName} ${body.children.length}`),
-    links: [...table.querySelectorAll('a')].map((link) => ({ text: link.textContent, href: link.getAttribute('href') })),
-    elements: table.querySelectorAll('b, img').length,
+    tags: [...list.children].map((row) => row.tagName),
+    links: [...list.querySelectorAll('a')].map((link) => ({ text: link.textContent, href: link.getAttribute('href'), tooltip: link.title })),
+    elements: list.querySelectorAll('b, img').length,
   };
 }, lists);
 
@@ -40,21 +40,22 @@ test('renderRows builds the rows', async (t) => {
   const lastVisitTime = 1766637600000;
   const url = 'http://shop.localhost/a';
 
-  await t.test('one row: the time, then the title as the link', async () => {
+  await t.test('one row: the title as the link, then the time', async () => {
     const { html, times } = await render(popup, [{ url, title: 'First', lastVisitTime }]);
-    assert.equal(html, `<tbody><tr class="active-row"><td>${times[0]} <a href="${url}" target="_blank">First</a></td></tr></tbody>`);
+    assert.equal(html, `<li><a href="${url}" target="_blank" title="First\n${url}">First</a><span class="time">${times[0]}</span></li>`);
   });
 
-  await t.test('rows are appended in the given order, each in its own tbody', async () => {
+  await t.test('rows are appended in the given order', async () => {
     const [first, second, third] = ['First', 'Second', 'Third'].map((title) => ({ url, title, lastVisitTime }));
-    const { links, bodies } = await render(popup, [first, second], [third]);
+    const { links, tags } = await render(popup, [first, second], [third]);
     assert.deepEqual(links.map((link) => link.text), ['First', 'Second', 'Third']);
-    assert.deepEqual(bodies, ['TBODY 1', 'TBODY 1', 'TBODY 1']);
+    assert.deepEqual(tags, ['LI', 'LI', 'LI']);
   });
 
   await t.test('an empty or missing title falls back to the URL', async () => {
     const { links } = await render(popup, [{ url, title: '', lastVisitTime }, { url, lastVisitTime }]);
     assert.deepEqual(links.map((link) => link.text), [url, url]);
+    assert.deepEqual(links.map((link) => link.tooltip), [url, url]);
   });
 
   await t.test('HTML in a title or URL stays text', async () => {
@@ -67,7 +68,7 @@ test('renderRows builds the rows', async (t) => {
   await t.test('a URL with spaces and quotes keeps its href', async () => {
     const raw = `http://shop.localhost/a b?q="blue shoes" 'x' target=_self&lt;`;
     const { links } = await render(popup, [{ url: raw, title: 'Search', lastVisitTime }]);
-    assert.deepEqual(links, [{ text: 'Search', href: raw }]);
+    assert.deepEqual(links, [{ text: 'Search', href: raw, tooltip: `Search\n${raw}` }]);
   });
 });
 
@@ -80,6 +81,6 @@ test('visited pages keep their exact URL, and an untitled page shows it', async 
   const recorded = await harness.history(popup);
   assert.match(recorded[0].url, /&lt;b&gt;&quot;&amp;z=1$/);
   assert.deepEqual(rows.map((row) => row.href), recorded.map((item) => item.url));
-  assert.ok(rows[1].text.endsWith(` ${untitled}`), rows[1].text);
+  assert.ok(rows[1].text.startsWith(`${untitled}\n`), rows[1].text);
   assert.deepEqual(harness.popupErrors(popup), []);
 });

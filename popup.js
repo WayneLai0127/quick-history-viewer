@@ -22,9 +22,9 @@ async function updateHistory() {
   }
 
   // No await below, so that overlapping runs cannot mix.
-  const table = document.getElementById('historyTable');
-  table.replaceChildren();
-  renderRows(table, items);
+  const list = document.getElementById('rows');
+  list.replaceChildren();
+  renderRows(list, items);
   const message = document.getElementById('message');
   message.textContent = text;
   message.hidden = !text;

@@ -23,7 +23,9 @@ test('…', async (t) => {
 
 | Need | Use |
 | --- | --- |
-| Launch options | `extensionPath`, `timezone`, `locale` (default `en-US`), `headless`, `args`, `env` |
+| Launch options | `extensionPath`, `timezone`, `locale` (default `en-US`), `headless`, `scrollbars` (not hidden), `args`, `env` |
+| A scrollbar that takes space, as on Windows | `extensionPath: extensionWithWideScrollbar(), scrollbars: true` |
+| Contrast of all visible text | `textContrasts(popup)`. It does not see placeholders |
 | `shop.localhost:<port>`, for queries | `harness.sites.host('shop')` |
 | Text on a local page (JSON, a manifest) | `page.goto(harness.sites.textPage(heading, text))` |
 | Several tabs | `visit(…, { page })`, then `openPopup(page)`. Any page works, also `about:blank` |
