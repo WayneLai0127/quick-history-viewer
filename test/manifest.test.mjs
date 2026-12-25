@@ -36,10 +36,11 @@ test('the files the README shows or links to exist', () => {
   assert.deepEqual(files.filter((file) => !existsSync(path.join(repoRoot, file))), []);
 });
 
-test('the extension has no code to send or store anything', () => {
+test('the extension only searches the history, and uses no known way to send or store data', () => {
   for (const file of referencedFiles(repoRoot).filter((name) => name.endsWith('.js'))) {
     const code = readFileSync(path.join(repoRoot, file), 'utf8');
-    assert.doesNotMatch(code, /\bfetch\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon|chrome\.storage|(local|session)Storage|indexedDB|document\.cookie/, file);
+    assert.doesNotMatch(code, /\bfetch\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon|chrome\.storage|(local|session)Storage|indexedDB|document\.cookie|new Image\b/, file);
+    assert.deepEqual([...code.matchAll(/chrome\.history\b(?!\.search\()/g)].map(({ index }) => index), [], file);
   }
 });
 

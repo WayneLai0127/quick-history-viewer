@@ -1,4 +1,4 @@
-// A tour of every feature the README names.
+// A tour of the main features the README names.
 import assert from 'node:assert/strict';
 import { setTimeout as wait } from 'node:timers/promises';
 
@@ -57,8 +57,10 @@ export default async function tour({ startHarness, clip }) {
   await harness.page.goto(harness.sites.textPage(file.name, file.text));
   await clip(both, { caption: `The saved ${file.name}, shown on a local page.`, hold: 4 });
 
-  await clip(both, { caption: 'Dark mode follows the system (emulated here).', hold: 3 }, () =>
-    popup.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]));
+  await clip(both, { caption: 'Dark mode follows the system (emulated here).', hold: 3 }, async () => {
+    await popup.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]);
+    assert.equal(await popup.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(31, 33, 37)');
+  });
   await popup.emulateMediaFeatures([]);
 
   await clip(both, { caption: 'Keys: Down moves from the search field to the pages, Enter opens the focused page.', hold: 1 }, async () => {
