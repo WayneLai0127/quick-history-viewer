@@ -1,61 +1,78 @@
-# Quick History Viewer Chrome Extension
+# Quick History Viewer
 
-Quick History Viewer is a Chrome extension that allows you to quickly view your recent browsing history. It displays a list of websites you've visited along with their titles and the times you visited them.
+A Chrome extension that shows the pages you visited on the current site, in a small popup. Click a page to open it again in a new tab.
 
-## Getting Started
+<img src="docs/popup.png" width="360" alt="The popup on a shop site, listing visited pages with their titles, times and number of visits">
 
-To get started, follow these steps to install and use the extension:
+## Install
 
-1. **Installation**:
-   - Download the extension files.
-   - Open the Chrome browser and go to `chrome://extensions/`.
-   - Enable the "Developer mode" toggle.
-   - Click the "Load unpacked" button and select the folder containing the extension files.
+The extension is not in the Chrome Web Store. Load it from a folder:
 
-2. **Usage**:
-   - Click on the Quick History Viewer extension icon in your Chrome toolbar.
-   - The popup will display your recent browsing history.
+1. Download this repository (**Code > Download ZIP**) and unpack it, or clone it with git.
+2. Open `chrome://extensions` and turn on **Developer mode**.
+3. Click **Load unpacked** and choose the folder that contains `manifest.json`.
+4. Click the puzzle icon in Chrome's toolbar and pin **Quick History Viewer**.
 
-3. **Keyboard Shortcut**:
-   - Optionally, you can set up a keyboard shortcut to open the popup. Go to `chrome://extensions/shortcuts` and configure a shortcut for the extension.
+Keep the folder: Chrome loads the extension from it. After updating the files, click the reload button of the extension on `chrome://extensions`.
 
-## Features
+## Use
 
-- Displays a list of websites with titles and visit times.
-- Quick access to recent browsing history.
-- Customizable keyboard shortcut for easy access.
+Click the toolbar icon or press **Alt+1** (**Option+1** on a Mac).
 
-## Future Improvements
+- **List:** the 20 pages you visited last, each with its title, local date and time, and number of visits. A page without a title shows its address.
+- **This site / All sites:** the popup starts with the site of the current tab. On a tab that has no site, such as a new tab, it lists all sites.
+- **Search:** type part of a title or address. Several words can be in any order, and all of them must match. Capital letters do not matter.
+- **Recent / Most visited:** puts the latest or the most visited pages first.
+- **Export:** saves the listed pages as `history.csv` or `history.json`, with title, address, time of the last visit (UTC) and number of visits.
+- **Dark mode:** follows your system setting.
 
-Here are some potential future improvements for the Quick History Viewer extension:
+Search and "Most visited" look at the whole history of the chosen scope (up to its newest 100,000 pages), not only at the 20 pages shown.
 
-1. **Search Bar**:
-   - Add a search bar to the popup that allows users to search and filter their browsing history based on keywords, URLs, or dates.
+### Keys
 
-2. **Sorting Options**:
-   - Provide sorting options to organize the history list by visit time, website name, or frequency of visits.
+| Key | What it does |
+| --- | --- |
+| Type | Searches, while the search field has the focus. It has the focus when the popup opens |
+| Down, Up | Move between the search field and the pages |
+| Enter | Opens the focused page in a new tab |
+| Escape | Clears the search. With an empty search field, closes the popup |
+| Tab or Shift+Tab, then Left or Right | Reaches a switch, then changes it |
 
-3. **Export and Import**:
-   - Implement the ability to export the browsing history to a file and import it back into the extension.
+### Change the shortcut
 
-4. **Dark Mode**:
-   - Introduce a dark mode option for users who prefer a different color scheme.
+Open `chrome://extensions/shortcuts` and set the key for **Activate the extension** under Quick History Viewer. Do the same if Alt+1 does nothing. That can happen when the extension was installed before version 2.0.0, or when another extension already uses the key.
 
-5. **Enhanced Details**:
-   - Show additional information about visited websites, such as the number of visits or a preview of the website content.
+## Permissions
 
-## Contributing
+| Permission | Why |
+| --- | --- |
+| `history` | To read the pages you visited, with their times and number of visits |
+| `activeTab` | To read the address of the tab on which you open the popup, so that it knows the current site. Other tabs cannot be read |
 
-Contributions are welcome! If you'd like to improve the extension or fix issues, please follow these steps:
+Chrome describes the `history` permission as "Read and change your browsing history on all your signed-in devices" (see **Details** on `chrome://extensions`). Chrome offers no read-only form of it. The extension only reads the history. It sends nothing over the network and stores nothing, apart from the files you export.
 
-1. Fork the repository.
-2. Create a new branch for your feature or bug fix: `git checkout -b feature/your-feature-name`.
-3. Make your changes and commit them: `git commit -m 'Add new feature'`.
-4. Push to the branch: `git push origin feature/your-feature-name`.
-5. Create a pull request.
+## Limits
+
+- A site is the exact host and port. Only a leading `www.` is ignored, so `docs.example.com` and `example.com` are two sites.
+- At most 20 pages are listed, and an export holds only the listed pages.
+- Search and "Most visited" cover the newest 100,000 pages. Older ones are left out.
+- Only web pages (`http` and `https`) are listed, not local files or Chrome's own pages.
+- In a CSV file, a title that looks like a formula (it starts with `=`, `+`, `-` or `@`) gets an apostrophe in front, so that a spreadsheet does not run it. JSON keeps the title as it is.
+- The extension needs a recent Chrome. It was tested with Chrome 159 on macOS only.
+
+## Develop
+
+The extension is plain HTML, CSS and JavaScript, with no build step. The tests need Google Chrome and Node 24.19 or newer:
+
+```bash
+npm ci
+npm test
+```
+
+[test/README.md](test/README.md) explains how to write tests and how to make screen recordings. Both use made-up sites and a throwaway Chrome profile, never your own history.
+
+Contributions are welcome: fork the repository, create a branch and open a pull request.
 
 ## Contact
 
 If you have any questions or need assistance, feel free to contact us at [fssher107@gmail.com](mailto:fssher107@gmail.com).
-
-Enjoy using Quick History Viewer! 😄

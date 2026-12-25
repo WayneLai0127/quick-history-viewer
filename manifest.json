@@ -1,8 +1,8 @@
 {
 	"manifest_version" : 3,
 	"name" : "Quick History Viewer",
-	"description" : "Extension to track history on current url",
-	"version" : "1.2",	
+	"description" : "See, search and export the pages you visited on the current site or on all sites.",
+	"version" : "2.0.0",
 	"action": {
 		"default_title" : "Quick History Viewer",
 		"default_icon" : {
