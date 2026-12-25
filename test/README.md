@@ -25,14 +25,14 @@ test('…', async (t) => {
 | --- | --- |
 | Launch options | `extensionPath`, `timezone`, `locale` (default `en-US`), `headless`, `args`, `env` |
 | `shop.localhost:<port>`, for queries | `harness.sites.host('shop')` |
-| Text on a local page (JSON, command output) | `page.goto(harness.sites.textPage(heading, text))` |
+| Text on a local page (JSON, a manifest) | `page.goto(harness.sites.textPage(heading, text))` |
 | Several tabs | `visit(…, { page })`, then `openPopup(page)`. Any page works, also `about:blank` |
 | Rows shown now, possibly none | `harness.readRows(popup)` |
 | Errors in the popup | `harness.popupErrors(popup)` |
 | What Chrome recorded | `harness.history(popup, text)` |
 | A tab opened by a click or key | `harness.waitForNewPage(() => popup.keyboard.press('Enter'))` |
 | Dark mode | `popup.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }])` |
-| Compare a shown time with the true one | `showsLocalTime(text, ms, timeZone)` |
+| Compare a shown time with the true one | `showsLocalTime(text, ms, timeZone)`. Pass the date and time only: other digits in the text count too |
 
 - The popup has no rows when it opens. Before asserting that something is absent, wait for a row or text that must be there.
 - If you change the row markup, change `ROW_SELECTOR` in `harness/index.mjs`.
@@ -69,7 +69,10 @@ export default async function ({ startHarness, clip, extensionAt }) {
 ```
 
 - Only the harness's own popup and its own localhost pages can be recorded. Anything else stops the recording and nothing is saved.
-- A clip is at most 1000px wide in total, with 20px around each page. The site tab is 600px wide.
+- In each harness only the front tab and the popup can be recorded. Call `page.bringToFront()` to switch tabs.
+- A tab with no site, such as `about:blank`, cannot be recorded. Record the popup alone and name the tab in the caption.
+- Recordings are public and the recorder cannot check text: never put paths, usernames or real data on a `textPage`.
+- A clip is at most 1040px wide in total, with 20px around each page. The site tab is 600px wide.
 - `startHarness` uses the time zone `America/New_York` here unless you pass one, because recordings are public.
 - `origin/main` moves. After your PR is merged, a "before" recorded from it is no longer the old version.
 
@@ -78,14 +81,26 @@ export default async function ({ startHarness, clip, extensionAt }) {
 Recordings go on the orphan branch `pr-evidence`, in a folder named after the PR branch.
 
 ```bash
+name=baseline-bugs
 branch=$(git branch --show-current)
-git fetch origin pr-evidence
-git worktree add --detach /tmp/pr-evidence origin/pr-evidence
-mkdir -p "/tmp/pr-evidence/$branch" && cp evidence/<name>.* "/tmp/pr-evidence/$branch/"
-cd /tmp/pr-evidence && git add . && git commit -m "evidence: $branch" && git push origin HEAD:pr-evidence
-git rev-parse HEAD   # use this SHA in the URLs
+dir=$(mktemp -d)/pr-evidence
+git fetch origin pr-evidence &&
+git worktree add --detach "$dir" origin/pr-evidence &&
+mkdir -p "$dir/$branch" && cp evidence/$name.* "$dir/$branch/" &&
+git -C "$dir" add "$branch" && git -C "$dir" commit -m "evidence: $branch" &&
+git -C "$dir" push origin HEAD:pr-evidence
 ```
 
-If the push is rejected, run `git fetch origin pr-evidence && git merge origin/pr-evidence` and push again. Never force push.
-Then embed `https://raw.githubusercontent.com/WayneLai0127/quick-history-viewer/<sha>/<branch>/<name>.gif`, check that it
-loads, link the webm the same way, and remove the worktree with `git worktree remove /tmp/pr-evidence`.
+If the push is rejected, another PR published first. Merge and push again; never force push:
+
+```bash
+git -C "$dir" fetch origin pr-evidence && git -C "$dir" merge --no-edit FETCH_HEAD && git -C "$dir" push origin HEAD:pr-evidence
+```
+
+After the push has succeeded, print the URL for the PR body and check that it loads. The webm is next to it.
+
+```bash
+url="https://raw.githubusercontent.com/WayneLai0127/quick-history-viewer/$(git -C "$dir" rev-parse HEAD)/$branch/$name.gif"
+echo "$url" && curl -sfI "$url" | grep -i content-type
+git worktree remove "$dir"
+```

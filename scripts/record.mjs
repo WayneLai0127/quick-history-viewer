@@ -3,6 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { extensionAt, repoRoot } from '../test/harness/extension.mjs';
 import { startRecorder } from '../test/harness/recorder.mjs';
@@ -33,7 +34,7 @@ for (const extension of ['webm', 'gif', 'json']) {
   if (existsSync(`${base}.${extension}`)) rmSync(`${base}.${extension}`);
 }
 
-const { default: scenario } = await import(path.join(scenarios, `${name}.mjs`));
+const { default: scenario } = await import(pathToFileURL(path.join(scenarios, `${name}.mjs`)));
 const recorder = await startRecorder();
 try {
   await scenario({ startHarness: recorder.startHarness, clip: recorder.clip, extensionAt });

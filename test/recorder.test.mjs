@@ -57,10 +57,20 @@ test('the recorder refuses a page that leaves the local sites during a clip', as
   assert.throws(() => recorder.save(path.join(temporaryDirectory(), 'left')), /Refused/);
 });
 
+test('a clip that is too wide is refused before its action runs', async (t) => {
+  const recorder = await useRecorder(t);
+  const harness = await recorder.startHarness({ extensionPath: fixtureExtension({ body: '<div style="width:700px">wide</div>' }) });
+  await harness.visit('shop', '/');
+  const popup = await harness.openPopup();
+  let ran = false;
+  await assert.rejects(recorder.clip([harness.page, popup], { caption: 'Wide' }, () => { ran = true; }), /px wide, the limit is 1040px/);
+  assert.ok(!ran);
+});
+
 test('a popup that grows during a clip is recorded in full', { skip: noFfmpeg }, async (t) => {
   const recorder = await useRecorder(t);
   const harness = await recorder.startHarness({
-    extensionPath: fixtureExtension({ body: '<div id="box" style="height:100px;background:#f00"></div>' }),
+    extensionPath: fixtureExtension({ body: '<div id="box" style="width:360px;height:100px;background:#f00"></div>' }),
   });
   await harness.visit('shop', '/');
   const popup = await harness.openPopup();
@@ -72,7 +82,7 @@ test('a popup that grows during a clip is recorded in full', { skip: noFfmpeg },
 
   for (const file of [webm, gif]) {
     // One pixel per frame, inside the popup only after it has grown.
-    const pixels = execFileSync('ffmpeg', ['-loglevel', 'error', '-i', file, '-vf', 'format=rgb24,crop=1:1:810:400', '-f', 'rawvideo', '-']);
+    const pixels = execFileSync('ffmpeg', ['-loglevel', 'error', '-i', file, '-vf', 'format=rgb24,crop=1:1:840:400', '-f', 'rawvideo', '-']);
     const isRed = (at) => pixels[at] > 200 && pixels[at + 1] < 60 && pixels[at + 2] < 60;
     assert.ok(!isRed(0), `${file} starts small`);
     assert.ok(isRed(pixels.length - 3), `${file} ends grown`);

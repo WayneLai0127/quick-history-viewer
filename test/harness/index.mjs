@@ -25,7 +25,7 @@ export function launchChrome({ timezone, locale = 'en-US', headless = true, args
     args: [
       '--no-first-run',
       `--lang=${locale}`,
-      // macOS ignores --lang and reads this instead. Chrome also tries to open the value as a page.
+      // macOS ignores --lang and reads this instead. Chrome also tries to open the value as a page, http://(en-us)/, which startHarness closes.
       ...(process.platform === 'darwin' ? ['-AppleLanguages', `(${locale})`] : []),
       ...args,
     ],

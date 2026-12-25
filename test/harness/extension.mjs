@@ -6,9 +6,13 @@ import { fileURLToPath } from 'node:url';
 
 export const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
 
+const temporary = [];
+process.once('exit', () => temporary.forEach((directory) => rmSync(directory, { recursive: true, force: true })));
+
+// Removed when the process exits.
 export function temporaryDirectory() {
   const directory = mkdtempSync(path.join(tmpdir(), 'qhv-'));
-  process.once('exit', () => rmSync(directory, { recursive: true, force: true }));
+  temporary.push(directory);
   return directory;
 }
 

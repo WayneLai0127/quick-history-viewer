@@ -1,12 +1,12 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
+import { temporaryDirectory } from './extension.mjs';
 import { closeChrome, harnessOf, launchChrome, startHarness } from './index.mjs';
 
 const FPS = 10;
-const WIDTH = 1000;
+const WIDTH = 1040; // fits the 600px site tab beside a 360px popup
 const GAP = 20;
 const BACKGROUND = '0xD5D9E0';
 
@@ -16,6 +16,18 @@ export function isRecordable(url, { popupUrl, sites }) {
   const { protocol, hostname, port } = new URL(url);
   if (url.split(/[?#]/)[0] === popupUrl) return true;
   return protocol === 'http:' && port === String(sites.port) && /^(.+\.)?localhost$/.test(hostname);
+}
+
+// Width and height from the PNG header.
+const largest = (frames) => ({
+  width: Math.max(...frames.map(({ png }) => png.readUInt32BE(16))),
+  height: Math.max(...frames.map(({ png }) => png.readUInt32BE(20))),
+});
+
+function totalWidth(sizes) {
+  const width = sizes.reduce((sum, size) => sum + size.width + GAP, GAP);
+  if (width > WIDTH) throw new Error(`The clip is ${width}px wide, the limit is ${WIDTH}px`);
+  return width;
 }
 
 const ffmpeg = (...args) => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...args]);
@@ -32,7 +44,7 @@ async function capture(page) {
   });
   await session.send('Page.startScreencast', { format: 'png' });
   await Promise.race([first.promise, wait(10_000, undefined, { ref: false }).then(() => {
-    throw new Error(`No frame from ${page.url()}`);
+    throw new Error(`No frame from ${page.url()}. Only the front tab of a browser can be recorded`);
   })]);
   return {
     frames,
@@ -42,7 +54,7 @@ async function capture(page) {
 }
 
 export async function startRecorder() {
-  const work = mkdtempSync(path.join(tmpdir(), 'qhv-record-'));
+  const work = temporaryDirectory();
   const captions = await launchChrome();
   const captionPage = await captions.newPage();
   await captionPage.setViewport({ width: WIDTH, height: 400 });
@@ -88,17 +100,18 @@ export async function startRecorder() {
       const directory = path.join(work, `clip${clips.length}`);
       mkdirSync(directory);
       const captionFile = path.join(directory, 'caption.png');
-      const captionHeight = await drawCaption(caption, captionFile);
-
       const watchers = pages.map((page) => (frame) => {
         if (frame === page.mainFrame() && !isRecordable(frame.url(), harnessOf(page))) refuse(frame.url());
       });
       pages.forEach((page, i) => page.on('framenavigated', watchers[i]));
       const captures = [];
+      let captionHeight;
       let start;
       let end;
       try {
+        captionHeight = await drawCaption(caption, captionFile);
         for (const page of pages) captures.push(await capture(page));
+        totalWidth(captures.map(({ frames }) => largest(frames)));
         start = Date.now();
         await action();
         await wait(hold * 1000);
@@ -110,7 +123,7 @@ export async function startRecorder() {
       pages.filter((page) => !page.isClosed()).forEach(check);
       if (refused) throw refused;
 
-      const count = Math.ceil(((end - start) / 1000) * FPS);
+      const count = Math.max(1, Math.ceil(((end - start) / 1000) * FPS));
       const streams = captures.map(({ frames }, i) => {
         const folder = path.join(directory, String(i));
         mkdirSync(folder);
@@ -119,17 +132,13 @@ export async function startRecorder() {
           while (frames[current + 1]?.at <= start + (n * 1000) / FPS) current++;
           writeFileSync(path.join(folder, `${String(n).padStart(5, '0')}.png`), frames[current].png);
         }
-        // Width and height from the PNG header.
-        const width = Math.max(...frames.map(({ png }) => png.readUInt32BE(16)));
-        const height = Math.max(...frames.map(({ png }) => png.readUInt32BE(20)));
+        const { width, height } = largest(frames);
         const file = path.join(directory, `${i}.mkv`);
         ffmpeg('-framerate', String(FPS), '-i', path.join(folder, '%05d.png'),
           '-vf', `pad=${width}:${height}:0:0:color=${BACKGROUND}:eval=frame,format=bgr0`, '-c:v', 'ffv1', file);
         return { file, width, height };
       });
-      const width = streams.reduce((sum, stream) => sum + stream.width + GAP, GAP);
-      if (width > WIDTH) throw new Error(`The clip is ${width}px wide, the limit is ${WIDTH}px`);
-      clips.push({ streams, width, captionFile, captionHeight, seconds: count / FPS });
+      clips.push({ streams, width: totalWidth(streams), captionFile, captionHeight, seconds: count / FPS });
     },
 
     // Writes <base>.webm and <base>.gif.
@@ -140,7 +149,10 @@ export async function startRecorder() {
       const height = 2 * Math.ceil((tallest + 2 * GAP) / 2);
       const inputs = [];
       const filters = [];
-      const input = (file) => inputs.push('-i', file) / 2 - 1;
+      const input = (file) => {
+        inputs.push(file);
+        return inputs.length - 1;
+      };
       clips.forEach((clip, n) => {
         filters.push(`color=c=${BACKGROUND}:s=${WIDTH}x${height}:r=${FPS}:d=${clip.seconds},format=bgr0[c${n}s0]`);
         let x = Math.floor((WIDTH - clip.width) / 2) + GAP;
@@ -153,7 +165,7 @@ export async function startRecorder() {
       filters.push(`${clips.map((_, n) => `[clip${n}]`).join('')}concat=n=${clips.length}:v=1[out]`);
 
       const whole = path.join(work, 'whole.mkv');
-      ffmpeg(...inputs, '-filter_complex', filters.join(';'), '-map', '[out]', '-c:v', 'ffv1', whole);
+      ffmpeg(...inputs.flatMap((file) => ['-i', file]), '-filter_complex', filters.join(';'), '-map', '[out]', '-c:v', 'ffv1', whole);
       mkdirSync(path.dirname(base), { recursive: true });
       ffmpeg('-i', whole, '-c:v', 'libvpx-vp9', '-crf', '24', '-b:v', '0', '-pix_fmt', 'yuv420p', `${base}.webm`);
       ffmpeg('-i', whole, '-vf', 'split[a][b];[a]palettegen[p];[b][p]paletteuse=dither=none:diff_mode=rectangle', `${base}.gif`);
