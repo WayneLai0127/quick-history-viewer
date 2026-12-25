@@ -62,7 +62,7 @@ test('"All sites" lists the 20 newest pages with their site, and "This site" res
   assert.deepEqual(hrefs(await harness.readRows(popup)), [cart]);
   await holdSearches(popup);
   await choose(popup, 'site');
-  assert.deepEqual(hrefs(await harness.readRows(popup)), [cart]);
+  assert.deepEqual(await harness.readRows(popup), [own[2]]);
   await popup.click('#search', { count: 3 });
   await popup.keyboard.press('Backspace');
   assert.deepEqual(await harness.readRows(popup), own);
@@ -103,6 +103,68 @@ test('a long history shows its newest pages first, and is searched once it is co
   await popup.type('#search', 'own');
   assert.deepEqual(hrefs(await harness.readRows(popup)), [own]);
   assert.deepEqual(harness.popupErrors(popup), []);
+});
+
+test('when the rest of a long history cannot be loaded, the newest pages stay', async (t) => {
+  const { harness, popup, own } = await openWithLongHistory(t);
+  await holdSearches(popup);
+  await choose(popup, 'all');
+  await waitForHeld(popup, 1);
+  await finish(popup, 0);
+  const newest = await harness.waitForRows(popup, (rows) => rows.length === 20);
+  await waitForHeld(popup, 2);
+  await finish(popup, 1, 'fail');
+  await wait(300);
+  assert.deepEqual(await harness.readRows(popup), newest);
+  assert.equal(await message(popup), '');
+  assert.equal(harness.popupErrors(popup).length, 1);
+
+  await popup.type('#search', 'own');
+  assert.deepEqual(await harness.readRows(popup), []);
+  assert.equal(await message(popup), 'History could not be loaded');
+
+  await choose(popup, 'site');
+  await choose(popup, 'all');
+  for (const index of [2, 3]) {
+    await waitForHeld(popup, index + 1);
+    await finish(popup, index);
+  }
+  assert.deepEqual(hrefs(await harness.waitForRows(popup)), [own]);
+});
+
+test('a late answer for all sites does not replace a newer one', async (t) => {
+  const harness = await useHarness(t);
+  const popup = await harness.openPopup();
+  await waitForMessage(popup, 'No history');
+  await popup.evaluate(() => {
+    window.answers = [];
+    chrome.history.search = () => new Promise((resolve) => {
+      window.answers.push((name, count) => resolve(Array.from({ length: count }, (_, i) => ({ url: `https://${name}.example/${i}`, title: name, lastVisitTime: 2000 - i }))));
+    });
+  });
+  const rerun = () => popup.evaluate(() => { document.dispatchEvent(new Event('DOMContentLoaded')); });
+  const answer = async (index, name, count) => {
+    await popup.waitForFunction((n) => window.answers.length > n, { timeout: 5_000 }, index);
+    await popup.evaluate((i, ...args) => window.answers[i](...args), index, name, count);
+  };
+  await rerun();
+  await answer(0, 'older', 1000);
+  await popup.waitForFunction(() => window.answers.length === 2);
+  await rerun();
+  await answer(2, 'newer', 30);
+  await harness.waitForRows(popup, (rows) => rows[0]?.text.startsWith('newer'));
+  await answer(1, 'older', 1100);
+  await wait(300);
+  assert.match((await harness.readRows(popup))[0].text, /^newer/);
+
+  // An outdated run does not ask for the rest.
+  await rerun();
+  await popup.waitForFunction(() => window.answers.length === 4);
+  await rerun();
+  await popup.waitForFunction(() => window.answers.length === 5);
+  await answer(3, 'older', 1000);
+  await wait(100);
+  assert.equal(await popup.evaluate(() => window.answers.length), 5);
 });
 
 test('text typed while all sites load gives results when they arrive', async (t) => {

@@ -59,7 +59,7 @@ async function load() {
       const newest = await searchHistory('', QUICK_RESULTS);
       result.partial = newest.length === QUICK_RESULTS;
       result.items = webPages(newest);
-      if (result.partial) {
+      if (result.partial && result === results.all) {
         show();
         result.items = webPages(await searchHistory('', MAX_RESULTS));
         result.partial = false;
@@ -67,7 +67,7 @@ async function load() {
     }
   } catch (error) {
     console.error(error);
-    result.items = [];
+    result.items ??= [];
     result.failed = true;
   }
   show();
@@ -79,9 +79,10 @@ function show() {
   const { items, partial, failed, slow } = results[scope] ?? {};
   let rows = items ? listed(items, { query }) : [];
   // Part of the history is enough for the newest pages, but not to search.
-  const loading = !failed && (!items || (partial && (query.trim() || rows.length < 20)));
+  const incomplete = !items || (partial && (query.trim() || rows.length < 20));
+  const loading = incomplete && !failed;
   if (loading && !slow) return;
-  if (loading) rows = [];
+  if (incomplete) rows = [];
 
   // Replacing equal rows would lose the focus or a click in progress.
   const next = JSON.stringify([scope, rows]);
@@ -94,7 +95,7 @@ function show() {
 
   let text = '';
   if (loading) text = 'Loading…';
-  else if (failed) text = 'History could not be loaded';
+  else if (failed && !rows.length) text = 'History could not be loaded';
   else if (!items.length) text = NO_HISTORY[scope];
   else if (!rows.length) text = 'No matching pages';
   const message = document.getElementById('message');
