@@ -1,17 +1,16 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-
-<!-- The following tag is not obeyed -->
+<meta charset="utf-8">
 <title>Quick history viewer</title>
-
-
 <link rel="stylesheet" href="popup.css">
 <script type="module" src="popup.js"></script>
 </head>
 <body>
-    <h2>Recent history</h2>
-		<table class="styled-table" id="historyTable"></table>
-		<p id="message" hidden></p>
+<header>
+  <h1>Recent history</h1>
+</header>
+<ul id="rows"></ul>
+<p id="message" hidden></p>
 </body>
 </html>

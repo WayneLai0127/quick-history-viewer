@@ -3,16 +3,17 @@ import puppeteer from 'puppeteer-core';
 import { readManifest, repoRoot } from './extension.mjs';
 import { startSites } from './sites.mjs';
 
-export { extensionAt, repoRoot } from './extension.mjs';
+export { textContrasts } from './contrast.mjs';
+export { extensionAt, extensionWithWideScrollbar, repoRoot } from './extension.mjs';
 export { showsLocalTime } from './time.mjs';
 
-// The only place that knows the row markup.
-const ROW_SELECTOR = '#historyTable tr';
+// The only place that knows the row markup. The table is the markup of older versions, for before/after recordings.
+export const ROW_SELECTOR = '#rows li, #historyTable tr';
 
 const harnesses = new WeakMap();
 export const harnessOf = (page) => harnesses.get(page.browser());
 
-export function launchChrome({ timezone, locale = 'en-US', headless = true, args = [], env = {} } = {}) {
+export function launchChrome({ timezone, locale = 'en-US', headless = true, scrollbars = false, args = [], env = {} } = {}) {
   if (args.some((arg) => /user-data-dir|profile-directory/.test(arg))) {
     throw new Error('Only a throwaway profile is allowed');
   }
@@ -21,6 +22,7 @@ export function launchChrome({ timezone, locale = 'en-US', headless = true, args
     headless,
     pipe: true,
     enableExtensions: true,
+    ignoreDefaultArgs: scrollbars ? ['--hide-scrollbars'] : [],
     env: { ...process.env, ...env, ...(timezone && { TZ: timezone }) },
     args: [
       '--no-first-run',
@@ -40,7 +42,7 @@ export async function closeChrome(browser) {
 }
 
 // Starts local sites and Chrome with the extension in a throwaway profile.
-// Options: extensionPath, timezone, locale, headless, args, env.
+// Options: extensionPath, timezone, locale, headless, scrollbars, args, env.
 export async function startHarness({ extensionPath = repoRoot, ...launchOptions } = {}) {
   const sites = await startSites();
   let browser;

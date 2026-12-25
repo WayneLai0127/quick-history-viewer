@@ -11,7 +11,7 @@ export default async function localTime({ startHarness, clip, extensionAt }) {
   const after = await startHarness();
   const both = [before, after];
   const visitBoth = (path, title) => Promise.all(both.map((harness) => harness.visit('shop', path, { title })));
-  for (const { page } of both) await page.setViewport({ width: 460, height: 360 });
+  for (const { page } of both) await page.setViewport({ width: 340, height: 360 });
 
   // Start early in a minute, so that both visits and the clip share it.
   const seconds = new Date().getSeconds();

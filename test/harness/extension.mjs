@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -67,3 +67,11 @@ export function referencedFiles(directory) {
 
 export const missingFiles = (directory) =>
   referencedFiles(directory).filter((file) => !existsSync(path.join(directory, file)));
+
+// A copy of the extension whose popup has a 15px scrollbar that takes space, as on Windows.
+export function extensionWithWideScrollbar() {
+  const directory = temporaryDirectory();
+  for (const file of ['manifest.json', ...referencedFiles(repoRoot)]) cpSync(path.join(repoRoot, file), path.join(directory, file));
+  appendFileSync(path.join(directory, 'popup.css'), '::-webkit-scrollbar { width: 15px; background: #ddd; } ::-webkit-scrollbar-thumb { background: #888; }');
+  return directory;
+}

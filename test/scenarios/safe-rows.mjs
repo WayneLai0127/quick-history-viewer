@@ -1,5 +1,6 @@
 // The popup before and after building its rows with DOM APIs.
 import assert from 'node:assert/strict';
+import { ROW_SELECTOR } from '../harness/index.mjs';
 
 const BEFORE = 'c08e904';
 const PAGES = [
@@ -9,8 +10,8 @@ const PAGES = [
   ['/cart', 'Shopping cart'],
 ];
 
-const outline = (popup, pathname) => popup.evaluate((wanted) => {
-  for (const row of document.querySelectorAll('#historyTable tr')) {
+const outline = (popup, pathname) => popup.$$eval(ROW_SELECTOR, (rows, wanted) => {
+  for (const row of rows) {
     row.style.outline = new URL(row.querySelector('a').href).pathname === wanted ? '3px solid #dc2626' : '';
     row.style.outlineOffset = '-3px';
   }
@@ -19,7 +20,7 @@ const outline = (popup, pathname) => popup.evaluate((wanted) => {
 // What the popup shows for each page, next to the URL that Chrome recorded.
 async function inspect(harness, popup) {
   const recorded = await harness.history(popup);
-  const rows = await popup.$$eval('#historyTable tr', (all) => all.map((row) => {
+  const rows = await popup.$$eval(ROW_SELECTOR, (all) => all.map((row) => {
     const link = row.querySelector('a');
     return { link: link.textContent, href: link.href, elements: row.querySelectorAll('b, img').length };
   }));

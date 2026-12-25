@@ -1,3 +1,5 @@
+import { ROW_SELECTOR } from '../harness/index.mjs';
+
 // The popup before any fix, with its three known bugs.
 export default async function baselineBugs({ startHarness, clip, extensionAt }) {
   const harness = await startHarness({ extensionPath: extensionAt('bf223e7') });
@@ -14,9 +16,9 @@ export default async function baselineBugs({ startHarness, clip, extensionAt }) 
 
   const popup = await harness.openPopup();
   await harness.waitForRows(popup, (rows) => rows.length === 3);
-  const outline = (selector, text) => popup.evaluate((css, part) => {
-    for (const row of document.querySelectorAll('#historyTable tr')) row.style.outline = '';
-    const row = [...document.querySelectorAll('#historyTable tr')].find((r) => r.innerText.includes(part));
+  const outline = (selector, text) => popup.$$eval(ROW_SELECTOR, (rows, css, part) => {
+    for (const row of rows) row.style.outline = '';
+    const row = rows.find((r) => r.innerText.includes(part));
     row.style.outline = css;
     row.style.outlineOffset = '-3px';
   }, selector, text);

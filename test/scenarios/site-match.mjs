@@ -1,11 +1,12 @@
 // Which pages the popup lists, before and after matching the site exactly, and what it shows when there are none.
 import assert from 'node:assert/strict';
+import { ROW_SELECTOR } from '../harness/index.mjs';
 
 const BEFORE = '8bbb6f9';
 const SIDES = `Left: before (${BEFORE}). Right: after.`;
 
 // Outlines the rows of other sites, and returns the title of every row.
-const inspect = (popup, ownHosts) => popup.evaluate((own) => [...document.querySelectorAll('#historyTable tr')].map((row) => {
+const inspect = (popup, ownHosts) => popup.$$eval(ROW_SELECTOR, (rows, own) => rows.map((row) => {
   const link = row.querySelector('a');
   if (!own.includes(new URL(link.href).host)) {
     row.style.outline = '3px solid #dc2626';
