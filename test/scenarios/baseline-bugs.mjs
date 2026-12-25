@@ -1,6 +1,6 @@
 // The popup before any fix, with its three known bugs.
-export default async function baselineBugs({ startHarness, clip }) {
-  const harness = await startHarness();
+export default async function baselineBugs({ startHarness, clip, extensionAt }) {
+  const harness = await startHarness({ extensionPath: extensionAt('bf223e7') });
   const { page, sites } = harness;
 
   await harness.visit('docs', `/help?from=${sites.host('shop')}`, { title: 'Docs help page' });
