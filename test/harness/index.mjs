@@ -1,5 +1,5 @@
 import { setTimeout as wait } from 'node:timers/promises';
-import puppeteer from 'puppeteer-core';
+import puppeteer, { TargetCloseError } from 'puppeteer-core';
 import { readManifest, repoRoot } from './extension.mjs';
 import { startSites } from './sites.mjs';
 
@@ -162,7 +162,10 @@ class Harness {
       (target) => target.type() === 'page' && !before.has(target) && !this.#isPopup(target),
       { timeout: 10_000 },
     );
-    const [target] = await Promise.all([opened, action()]);
+    const acted = action().catch((error) => {
+      if (!(error instanceof TargetCloseError)) throw error; // the popup may close before it answers
+    });
+    const [target] = await Promise.all([opened, acted]);
     return target.page();
   }
 
