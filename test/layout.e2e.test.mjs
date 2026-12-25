@@ -31,7 +31,7 @@ const measure = (popup) => popup.evaluate(() => ({
   scroll: document.documentElement.scrollWidth,
   scrollsDown: document.documentElement.scrollHeight > innerHeight,
   heights: [...new Set([...document.querySelectorAll('#rows li')].slice(1).map((row) => row.offsetHeight))],
-  links: [...document.querySelectorAll('#rows a')].slice(0, 3).map((link) => ({ cut: link.scrollWidth > link.clientWidth, tooltip: link.title })),
+  links: [...document.querySelectorAll('#rows a')].slice(0, 3).map((link) => ({ cut: link.scrollWidth > link.clientWidth && getComputedStyle(link).textOverflow === 'ellipsis', tooltip: link.title })),
 }));
 
 const colorOf = (popup, selector, property) =>
@@ -78,7 +78,30 @@ test('20 rows fit the width, and long titles are cut to one line', async (t) => 
       };
     });
     assert.equal(places.header, 0);
+    assert.equal(await colorOf(popup, 'header', 'backgroundColor'), await variable(popup, '--background'));
     assert.ok(places.lastRow <= places.window + 1, JSON.stringify(places));
+  });
+
+  await t.test('a row focused with the keyboard is fully in view', async () => {
+    const focusedRow = () => popup.evaluate(() => {
+      const row = document.activeElement.closest('#rows li');
+      const { top, bottom } = row.getBoundingClientRect();
+      return {
+        index: [...row.parentElement.children].indexOf(row),
+        hidden: Math.max(document.querySelector('header').getBoundingClientRect().bottom - top, bottom - innerHeight),
+      };
+    });
+    await popup.focus('#rows li:first-child a');
+    for (const [key, order] of [['Tab', 1], ['Shift+Tab', -1]]) {
+      for (let step = 1; step < 20; step++) {
+        if (order < 0) await popup.keyboard.down('Shift');
+        await popup.keyboard.press('Tab');
+        if (order < 0) await popup.keyboard.up('Shift');
+        const { index, hidden } = await focusedRow();
+        assert.equal(index, order > 0 ? step : 19 - step);
+        assert.ok(hidden < 1, `${key} to row ${index}: ${hidden}px are hidden`);
+      }
+    }
   });
 });
 

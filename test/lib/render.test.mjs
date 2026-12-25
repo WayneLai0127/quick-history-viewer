@@ -42,7 +42,7 @@ test('renderRows builds the rows', async (t) => {
 
   await t.test('one row: the title as the link, then the time', async () => {
     const { html, times } = await render(popup, [{ url, title: 'First', lastVisitTime }]);
-    assert.equal(html, `<li><a href="${url}" target="_blank" title="First\n${url}">First</a><span class="time">${times[0]}</span></li>`);
+    assert.equal(html, `<li><a href="${url}" target="_blank" dir="auto" title="First\n${url}">First</a><span class="time">${times[0]}</span></li>`);
   });
 
   await t.test('rows are appended in the given order', async () => {

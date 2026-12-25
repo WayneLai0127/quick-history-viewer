@@ -60,6 +60,17 @@ export default async function layoutDark({ startHarness, clip, extensionAt }) {
     });
   }
 
+  await popup.evaluate(() => scrollTo(0, 0));
+  await popup.focus('#rows li:last-child a');
+  await clip(popup, { caption: 'After: moving up from the last row with the keyboard. The focused row is never under the heading.', hold: 1 }, async () => {
+    await popup.keyboard.down('Shift');
+    for (let step = 0; step < 14; step++) {
+      await popup.keyboard.press('Tab');
+      await wait(200);
+    }
+    await popup.keyboard.up('Shift');
+  });
+
   await after.page.goto('about:blank');
   const message = await after.openPopup();
   await message.waitForFunction(() => document.getElementById('message').innerText === 'This page has no site history');
