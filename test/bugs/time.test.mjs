@@ -3,7 +3,7 @@ import test from 'node:test';
 import { showsLocalTime, useHarness } from '../harness/index.mjs';
 
 for (const timezone of ['Pacific/Kiritimati', 'Pacific/Pago_Pago']) {
-  test(`a visit shows its local date and time in ${timezone}`, { expectFailure: /not the local time/ }, async (t) => {
+  test(`a visit shows its local date and time in ${timezone}`, async (t) => {
     const harness = await useHarness(t, { timezone });
     const url = await harness.visit('shop', '/cart', { title: 'Shopping cart' });
     const popup = await harness.openPopup();
