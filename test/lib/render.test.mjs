@@ -42,7 +42,7 @@ test('renderRows builds the rows', async (t) => {
 
   await t.test('one row: the title as the link, then the time', async () => {
     const { html, times } = await render(popup, [{ url, title: 'First', lastVisitTime }]);
-    assert.equal(html, `<li><a href="${url}" target="_blank" dir="auto" title="First\n${url}">First</a><span class="meta"><span class="time">${times[0]}</span></span></li>`);
+    assert.equal(html, `<li><a href="${url}" target="_blank" dir="auto" title="First\n${url}" aria-description="${times[0]}">First</a><span class="meta"><span class="time">${times[0]}</span></span></li>`);
   });
 
   await t.test('the visits and, when asked for, the site follow the time', async () => {
@@ -51,11 +51,11 @@ test('renderRows builds the rows', async (t) => {
       const list = document.createElement('ul');
       renderRows(list, [item], options);
       const line = list.querySelector('.meta');
-      return { parts: [...line.children].map((node) => node.className), text: line.textContent.slice(line.firstChild.textContent.length) };
+      return { parts: [...line.children].map((node) => node.className), text: line.textContent.slice(line.firstChild.textContent.length), sameWords: list.querySelector('a').ariaDescription === line.textContent.replaceAll(' · ', ', ') };
     }, { url: 'https://www.shop.example:8443/a', title: 'First', lastVisitTime, visitCount }, { withSite });
-    assert.deepEqual(await meta(1, false), { parts: ['time', 'visits'], text: ' · 1 visit' });
-    assert.deepEqual(await meta(1234567, true), { parts: ['time', 'visits', 'site'], text: ' · 1,234,567 visits · shop.example:8443' });
-    for (const none of [0, undefined]) assert.deepEqual(await meta(none, true), { parts: ['time', 'site'], text: ' · shop.example:8443' });
+    assert.deepEqual(await meta(1, false), { parts: ['time', 'visits'], text: ' · 1 visit', sameWords: true });
+    assert.deepEqual(await meta(1234567, true), { parts: ['time', 'visits', 'site'], text: ' · 1,234,567 visits · shop.example:8443', sameWords: true });
+    for (const none of [0, undefined]) assert.deepEqual(await meta(none, true), { parts: ['time', 'site'], text: ' · shop.example:8443', sameWords: true });
   });
 
   await t.test('rows are appended in the given order', async () => {

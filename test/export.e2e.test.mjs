@@ -11,8 +11,6 @@ const JSON_BUTTON = '#export-json';
 const BYTE_ORDER_MARK = [0xef, 0xbb, 0xbf];
 
 const disabled = (popup) => popup.$$eval('.export button', (all) => all.map((button) => button.disabled));
-const waitForMessage = (popup, text) =>
-  popup.waitForFunction((wanted) => document.getElementById('message').textContent === wanted, { timeout: 10_000 }, text);
 
 // What the file must hold: the listed rows in their order, with the values that Chrome recorded.
 async function expected(harness, popup) {
@@ -84,7 +82,7 @@ test('export is only possible while rows are listed', async (t) => {
   assert.deepEqual(await disabled(popup), [false, false]);
 
   await popup.type('#search', 'zzz');
-  await waitForMessage(popup, 'No matching pages');
+  await harness.waitForMessage(popup, 'No matching pages');
   assert.deepEqual(await disabled(popup), [true, true]);
   for (let n = 0; n < 3; n++) await popup.keyboard.press('Backspace');
   await harness.waitForRows(popup);
@@ -94,10 +92,10 @@ test('export is only possible while rows are listed', async (t) => {
     chrome.history.search = () => new Promise((resolve, reject) => { window.fail = () => reject(new Error('search failed')); });
   });
   await popup.click('#all');
-  await waitForMessage(popup, 'Loading…');
+  await harness.waitForMessage(popup, 'Loading…');
   assert.deepEqual(await disabled(popup), [true, true]);
   await popup.evaluate(() => window.fail());
-  await waitForMessage(popup, 'History could not be loaded');
+  await harness.waitForMessage(popup, 'History could not be loaded');
   assert.deepEqual(await disabled(popup), [true, true]);
 });
 

@@ -238,3 +238,9 @@ h1 {
   color: var(--muted);
   text-align: center;
 }
+
+/* No space of its own, or a short list would scroll. */
+#message.visually-hidden {
+  margin: -1px;
+  padding: 0;
+}

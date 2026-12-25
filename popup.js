@@ -12,6 +12,7 @@ const LOADING_DELAY = 150;
 const NO_HISTORY = { site: 'No history for this site', all: 'No history' };
 
 const search = document.getElementById('search');
+const list = document.getElementById('rows');
 const scopes = document.getElementById('scope').elements;
 const mostVisited = document.getElementById('visited');
 const exportCsv = document.getElementById('export-csv');
@@ -94,20 +95,24 @@ function show() {
   if (next !== shown) {
     shown = next;
     shownRows = rows;
-    const list = document.getElementById('rows');
     list.replaceChildren();
     renderRows(list, rows, { withSite: scope === 'all' });
   }
   exportCsv.disabled = exportJson.disabled = !rows.length;
 
-  let text = '';
+  let text = rows.length === 1 ? '1 page listed' : `${rows.length} pages listed`;
   if (loading) text = 'Loading…';
   else if (failed && !rows.length) text = 'History could not be loaded';
   else if (!items.length) text = NO_HISTORY[scope];
   else if (!rows.length) text = 'No matching pages';
   const message = document.getElementById('message');
-  message.textContent = text;
-  message.hidden = !text;
+  if (message.textContent !== text) message.textContent = text; // screen readers announce every change
+  message.classList.toggle('visually-hidden', rows.length > 0);
+}
+
+function showFromTop() {
+  show();
+  scrollTo(0, 0);
 }
 
 function save(name, type, text) {
@@ -119,7 +124,29 @@ function save(name, type, text) {
 
 function applyQuery() {
   query = search.value;
-  show();
+  showFromTop();
+}
+
+// The arrow keys move between the search field and the rows. Escape clears the search, and without one Chrome closes the popup.
+function handleKey(event) {
+  const { key, isComposing, altKey, ctrlKey, metaKey, shiftKey } = event;
+  if (isComposing || altKey || ctrlKey || metaKey || shiftKey) return;
+  if (key === 'Escape' && search.value) {
+    event.preventDefault();
+    search.value = '';
+    search.focus();
+    applyQuery();
+  }
+  if (key !== 'ArrowDown' && key !== 'ArrowUp') return;
+  const links = [...list.querySelectorAll('a')];
+  const { activeElement } = document;
+  const current = links.indexOf(activeElement);
+  let target;
+  if (current >= 0) target = key === 'ArrowDown' ? links[current + 1] ?? activeElement : links[current - 1] ?? search;
+  else if (key === 'ArrowDown' && [search, document.body].includes(activeElement)) [target] = links;
+  if (!target) return;
+  event.preventDefault();
+  target.focus();
 }
 
 // Unfinished input of an input method is not searched for.
@@ -127,9 +154,10 @@ search.addEventListener('input', (event) => event.isComposing || applyQuery());
 search.addEventListener('compositionend', applyQuery);
 document.getElementById('scope').addEventListener('change', () => {
   load();
-  show();
+  showFromTop();
 });
-document.getElementById('sort').addEventListener('change', show);
+document.getElementById('sort').addEventListener('change', showFromTop);
 exportCsv.addEventListener('click', () => save('history.csv', 'text/csv;charset=utf-8', toCsv(shownRows)));
 exportJson.addEventListener('click', () => save('history.json', 'application/json', toJson(shownRows)));
+document.addEventListener('keydown', handleKey);
 document.addEventListener('DOMContentLoaded', start);

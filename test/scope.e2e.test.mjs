@@ -7,9 +7,6 @@ const hrefs = (rows) => rows.map((row) => row.href);
 const lastLines = (rows) => rows.map((row) => row.text.split('\n').at(-1));
 const choose = (popup, scope) => popup.click(`#${scope}`);
 const chosen = (popup) => popup.$eval('#scope :checked', (node) => node.id);
-const message = (popup) => popup.$eval('#message', (node) => (node.checkVisibility() ? node.innerText : ''));
-const waitForMessage = (popup, text) =>
-  popup.waitForFunction((wanted) => document.getElementById('message').innerText === wanted, { timeout: 5_000 }, text);
 
 // Every search from now on waits in window.held until it is released.
 const holdSearches = (popup) => popup.evaluate(() => {
@@ -88,7 +85,7 @@ test('a long history shows its newest pages first, and is searched once it is co
   await wait(200); // past the delay of the loading message
   await popup.type('#search', 'own');
   assert.deepEqual(await harness.readRows(popup), []);
-  assert.equal(await message(popup), 'Loading…');
+  assert.equal(await harness.readMessage(popup), 'Loading…');
   await popup.click('#search', { count: 3 });
   await popup.keyboard.press('Backspace');
   assert.deepEqual(await harness.readRows(popup), newest);
@@ -116,18 +113,18 @@ test('when the rest of a long history cannot be loaded, the newest pages stay', 
   await finish(popup, 1, 'fail');
   await wait(300);
   assert.deepEqual(await harness.readRows(popup), newest);
-  assert.equal(await message(popup), '');
+  assert.equal(await harness.readMessage(popup), '');
   assert.equal(harness.popupErrors(popup).length, 1);
 
   // Part of the history is neither searched nor ranked.
   await choose(popup, 'visited');
   assert.deepEqual(await harness.readRows(popup), []);
-  assert.equal(await message(popup), 'History could not be loaded');
+  assert.equal(await harness.readMessage(popup), 'History could not be loaded');
   await choose(popup, 'recent');
   assert.deepEqual(await harness.readRows(popup), newest);
   await popup.type('#search', 'news');
   assert.deepEqual(await harness.readRows(popup), []);
-  assert.equal(await message(popup), 'History could not be loaded');
+  assert.equal(await harness.readMessage(popup), 'History could not be loaded');
 
   await popup.click('#search', { count: 3 });
   await popup.keyboard.type('own');
@@ -143,7 +140,7 @@ test('when the rest of a long history cannot be loaded, the newest pages stay', 
 test('a late answer for all sites does not replace a newer one', async (t) => {
   const harness = await useHarness(t);
   const popup = await harness.openPopup();
-  await waitForMessage(popup, 'No history');
+  await harness.waitForMessage(popup, 'No history');
   await popup.evaluate(() => {
     window.answers = [];
     chrome.history.search = () => new Promise((resolve) => {
@@ -183,11 +180,11 @@ test('text typed while all sites load gives results when they arrive', async (t)
   await waitForHeld(popup, 1);
   await finish(popup, 0);
   await waitForHeld(popup, 2);
-  await waitForMessage(popup, 'Loading…');
+  await harness.waitForMessage(popup, 'Loading…');
   assert.deepEqual(await harness.readRows(popup), []);
   await finish(popup, 1);
   assert.deepEqual(hrefs(await harness.waitForRows(popup)), [own]);
-  assert.equal(await message(popup), '');
+  assert.equal(await harness.readMessage(popup), '');
 });
 
 test('a slow switch keeps the old rows for a moment, and can be taken back', async (t) => {
@@ -202,13 +199,13 @@ test('a slow switch keeps the old rows for a moment, and can be taken back', asy
     await new Promise((resolve) => { setTimeout(resolve, 30); });
     return { rows: document.querySelectorAll('#rows li').length, message: document.getElementById('message').textContent };
   });
-  assert.deepEqual(early, { rows: 1, message: '' });
-  await waitForMessage(popup, 'Loading…');
+  assert.deepEqual(early, { rows: 1, message: '1 page listed' });
+  await harness.waitForMessage(popup, 'Loading…');
   assert.deepEqual(await harness.readRows(popup), []);
 
   await choose(popup, 'site');
   assert.deepEqual(await harness.readRows(popup), own);
-  assert.equal(await message(popup), '');
+  assert.equal(await harness.readMessage(popup), '');
   await choose(popup, 'all');
   await choose(popup, 'site');
   assert.equal(await popup.evaluate(() => window.held.length), 1, 'The same load was started twice');
@@ -228,16 +225,16 @@ test('a failed load of all sites leaves this site working, and is tried again', 
   await holdSearches(popup);
   await choose(popup, 'all');
   await finish(popup, 0, 'fail');
-  await waitForMessage(popup, 'History could not be loaded');
+  await harness.waitForMessage(popup, 'History could not be loaded');
   assert.deepEqual(await harness.readRows(popup), []);
   await choose(popup, 'site');
   assert.deepEqual(await harness.readRows(popup), own);
-  assert.equal(await message(popup), '');
+  assert.equal(await harness.readMessage(popup), '');
   await choose(popup, 'all');
   await waitForHeld(popup, 2);
   await finish(popup, 1);
   assert.equal((await harness.waitForRows(popup, (rows) => rows.length === 2)).length, 2);
-  assert.equal(await message(popup), '');
+  assert.equal(await harness.readMessage(popup), '');
   assert.equal(harness.popupErrors(popup).length, 1);
 });
 
