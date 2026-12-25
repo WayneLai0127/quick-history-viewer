@@ -62,7 +62,7 @@ export default async function safeRows({ startHarness, clip, extensionAt }) {
 
   const sides = `Left: before (${BEFORE}). Right: after.`;
   const mark = (pathname) => () => Promise.all(popups.map((popup) => outline(popup, pathname)));
-  await clip(popups, { caption: `${sides} Same four visits in two Chromes. The title is now the link, not the time. The wrong time is a separate fix.` });
+  await clip(popups, { caption: `${sides} Same four visits in two Chromes. The title is now the link, not the time. The corrected time comes from an earlier change.` });
   await clip(popups, { caption: `${sides} The page title is ${PAGES[0][1]}. It was rendered as HTML, now it is text (red outline added by the recorder).`, hold: 4 }, mark('/markup'));
   await clip(popups, { caption: `${sides} A page with no title showed only a time, now it shows its URL.`, hold: 4 }, mark('/untitled'));
   await clip(popups, { caption: `${sides} A search URL with quotes and &lt; in it. The next clip compares the link addresses.` }, mark('/find'));

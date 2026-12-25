@@ -11,7 +11,7 @@ test('lib/render.js loads without chrome or document', async () => {
   assert.equal(typeof (await import('../../lib/render.js')).renderRows, 'function');
 });
 
-test('product code never parses strings as HTML', () => {
+test('product code does not use innerHTML or its relatives', () => {
   const files = referencedFiles(repoRoot).filter((file) => /\.(html|js)$/.test(file));
   assert.ok(files.includes('lib/render.js'));
   for (const file of files) {
