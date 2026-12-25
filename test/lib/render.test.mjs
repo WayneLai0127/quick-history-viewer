@@ -1,27 +1,85 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
-import { renderRows } from '../../lib/render.js';
-import { formatVisitTime } from '../../lib/time.js';
+import { referencedFiles, repoRoot } from '../harness/extension.mjs';
+import { useHarness } from '../harness/index.mjs';
 
-test('lib/render.js loads without chrome or document', () => {
+test('lib/render.js loads without chrome or document', async () => {
   assert.equal(typeof chrome, 'undefined');
   assert.equal(typeof document, 'undefined');
+  assert.equal(typeof (await import('../../lib/render.js')).renderRows, 'function');
 });
 
-test('renderRows appends the rows one by one, in the given order', () => {
-  const steps = [];
-  const table = {
-    get innerHTML() { return steps.at(-1) ?? ''; },
-    set innerHTML(html) { steps.push(html); },
-  };
-  const items = [
-    { url: 'http://shop.localhost/a', title: 'First', lastVisitTime: 1766637600000 },
-    { url: 'http://shop.localhost/b', title: 'Second', lastVisitTime: 1766637660000 },
-  ];
-  const [first, second] = items.map(({ url, title, lastVisitTime }) => `<tr class='active-row'>
-		<td><a href=${url} target='_blank'>${formatVisitTime(lastVisitTime)}</a> ${title}</td>
-		</tr>`);
+test('product code never parses strings as HTML', () => {
+  const files = referencedFiles(repoRoot).filter((file) => /\.(html|js)$/.test(file));
+  assert.ok(files.includes('lib/render.js'));
+  for (const file of files) {
+    assert.doesNotMatch(readFileSync(path.join(repoRoot, file), 'utf8'), /innerHTML|outerHTML|insertAdjacentHTML|document\.write/, file);
+  }
+});
 
-  renderRows(table, items);
-  assert.deepEqual(steps, [first, first + second]);
+// Calls renderRows once per list on a new table, in the real popup page.
+const render = (popup, ...lists) => popup.evaluate(async (all) => {
+  const { renderRows } = await import('/lib/render.js');
+  const { formatVisitTime } = await import('/lib/time.js');
+  const table = document.createElement('table');
+  for (const items of all) renderRows(table, items);
+  return {
+    html: table.innerHTML,
+    times: all.flat().map((item) => formatVisitTime(item.lastVisitTime)),
+    bodies: [...table.children].map((body) => `${body.tagName} ${body.children.length}`),
+    links: [...table.querySelectorAll('a')].map((link) => ({ text: link.textContent, href: link.getAttribute('href') })),
+    elements: table.querySelectorAll('b, img').length,
+  };
+}, lists);
+
+test('renderRows builds the rows', async (t) => {
+  const harness = await useHarness(t);
+  const popup = await harness.openPopup();
+  const lastVisitTime = 1766637600000;
+  const url = 'http://shop.localhost/a';
+
+  await t.test('one row: the time, then the title as the link', async () => {
+    const { html, times } = await render(popup, [{ url, title: 'First', lastVisitTime }]);
+    assert.equal(html, `<tbody><tr class="active-row"><td>${times[0]} <a href="${url}" target="_blank">First</a></td></tr></tbody>`);
+  });
+
+  await t.test('rows are appended in the given order, each in its own tbody', async () => {
+    const [first, second, third] = ['First', 'Second', 'Third'].map((title) => ({ url, title, lastVisitTime }));
+    const { links, bodies } = await render(popup, [first, second], [third]);
+    assert.deepEqual(links.map((link) => link.text), ['First', 'Second', 'Third']);
+    assert.deepEqual(bodies, ['TBODY 1', 'TBODY 1', 'TBODY 1']);
+  });
+
+  await t.test('an empty or missing title falls back to the URL', async () => {
+    const { links } = await render(popup, [{ url, title: '', lastVisitTime }, { url, lastVisitTime }]);
+    assert.deepEqual(links.map((link) => link.text), [url, url]);
+  });
+
+  await t.test('HTML in a title or URL stays text', async () => {
+    const title = '<b>x</b><img src=x>';
+    const { links, elements } = await render(popup, [{ url, title, lastVisitTime }, { url: `${url}?${title}`, title: '', lastVisitTime }]);
+    assert.deepEqual(links.map((link) => link.text), [title, `${url}?${title}`]);
+    assert.equal(elements, 0);
+  });
+
+  await t.test('a URL with spaces and quotes keeps its href', async () => {
+    const raw = `http://shop.localhost/a b?q="blue shoes" 'x' target=_self&lt;`;
+    const { links } = await render(popup, [{ url: raw, title: 'Search', lastVisitTime }]);
+    assert.deepEqual(links, [{ text: 'Search', href: raw }]);
+  });
+});
+
+test('visited pages keep their exact URL, and an untitled page shows it', async (t) => {
+  const harness = await useHarness(t);
+  const untitled = await harness.visit('shop', '/untitled', { title: '' });
+  await harness.visit('shop', `/a b'c"d?q="blue shoes" 'x'&lt;b&gt;&quot;&amp;z=1`, { title: 'Search' });
+  const popup = await harness.openPopup();
+  const rows = await harness.waitForRows(popup, (all) => all.length === 2);
+  const recorded = await harness.history(popup);
+  assert.match(recorded[0].url, /&lt;b&gt;&quot;&amp;z=1$/);
+  assert.deepEqual(rows.map((row) => row.href), recorded.map((item) => item.url));
+  assert.ok(rows[1].text.endsWith(` ${untitled}`), rows[1].text);
+  assert.deepEqual(harness.popupErrors(popup), []);
 });
