@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { useHarness } from '../harness/index.mjs';
 
-test('HTML in a page title is shown as text', { expectFailure: /title became HTML/ }, async (t) => {
+test('HTML in a page title is shown as text', async (t) => {
   const harness = await useHarness(t);
   const title = '<b>x</b><img src=x>';
   await harness.visit('shop', '/markup', { title });
