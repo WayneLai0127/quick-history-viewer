@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { useHarness } from '../harness/index.mjs';
 
-test('a page of another site is not listed because its query mentions this site', { expectFailure: /another site is listed/ }, async (t) => {
+test('a page of another site is not listed because its query mentions this site', async (t) => {
   const harness = await useHarness(t);
   const foreign = await harness.visit('docs', `/help?from=${harness.sites.host('shop')}`);
   const own = await harness.visit('shop', '/cart');
