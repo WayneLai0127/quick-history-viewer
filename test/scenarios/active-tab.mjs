@@ -24,10 +24,15 @@ export default async function activeTab({ startHarness, clip, extensionAt }) {
   const before = await startHarness({ extensionPath: extensionAt(BEFORE) });
   const after = await startHarness();
   const results = [];
-  let popup;
   for (const harness of [before, after]) {
     await harness.visit('shop', '/', { title: 'Shop home' });
     await harness.visit('shop', '/cart', { title: 'Shopping cart' });
+    let popup = await harness.openPopup();
+    await harness.waitForRows(popup, (rows) => rows.length === 2);
+    // Recorded before a second tab opens: a tab that returns to the front is recorded at window size, which is too wide.
+    if (harness === after) {
+      await clip([harness.page, popup], { caption: 'After: the real toolbar popup on shop.localhost, with activeTab instead of tabs. Opened by the recorder, not by a click or key press.', hold: 4 });
+    }
     await harness.visit('news', '/', { title: 'News', page: await harness.browser.newPage() });
     popup = await harness.openPopup();
     await harness.waitForRows(popup, (rows) => rows.length === 2);
@@ -37,8 +42,6 @@ export default async function activeTab({ startHarness, clip, extensionAt }) {
   assert.deepEqual(now.permissions, ['activeTab', 'history']);
   assert.deepEqual(now.warnings, old.warnings);
   assert.deepEqual([old, now].map(({ urls }) => urls.map(Boolean)), [[true, true], [true, false]]);
-
-  await clip([after.page, popup], { caption: 'After: the real toolbar popup on shop.localhost, with activeTab instead of tabs. Opened by the recorder, not by a click or key press.', hold: 4 });
 
   await after.closePopup();
   const report = await after.browser.newPage();
