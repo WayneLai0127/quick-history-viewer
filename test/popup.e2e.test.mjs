@@ -17,6 +17,46 @@ test('the real popup lists the visited pages of the current site', async (t) => 
   assert.deepEqual(harness.popupErrors(popup), []);
 });
 
+test('Chrome binds Alt+1 to opening the popup and knows no other command', async (t) => {
+  const harness = await useHarness(t);
+  const popup = await harness.openPopup();
+  const commands = await popup.evaluate(() => chrome.commands.getAll());
+  assert.deepEqual(commands.map((command) => command.name), ['_execute_action']);
+  assert.match(commands[0].shortcut, /^(⌥1|Alt\+1)$/); // macOS shows the symbol
+});
+
+test('running the popup logic again replaces the rows', async (t) => {
+  const harness = await useHarness(t);
+  const cart = await harness.visit('shop', '/cart', { title: 'Shopping cart' });
+  const order = await harness.visit('shop', '/orders/new', { title: 'New order' });
+  const added = harness.sites.page('shop', '/added');
+  const popup = await harness.openPopup();
+  await harness.waitForRows(popup, (all) => all.length === 2);
+
+  await popup.evaluate(async (url) => {
+    await chrome.history.addUrl({ url });
+    document.dispatchEvent(new Event('DOMContentLoaded'));
+  }, added);
+  const rows = await harness.waitForRows(popup, (all) => all.some((row) => row.href === added));
+  assert.deepEqual(rows.map((row) => row.href), [added, order, cart]);
+
+  // Two runs at the same time.
+  await popup.evaluate(() => {
+    const search = chrome.history.search.bind(chrome.history);
+    window.searches = 0;
+    chrome.history.search = (query) => {
+      const result = search(query);
+      result.then(() => window.searches++);
+      return result;
+    };
+    document.dispatchEvent(new Event('DOMContentLoaded'));
+    document.dispatchEvent(new Event('DOMContentLoaded'));
+  });
+  await popup.waitForFunction(() => window.searches === 2);
+  assert.deepEqual((await harness.readRows(popup)).map((row) => row.href), [added, order, cart]);
+  assert.deepEqual(harness.popupErrors(popup), []);
+});
+
 test('a new harness starts on one blank tab with no history', async (t) => {
   const harness = await useHarness(t);
   assert.deepEqual((await harness.browser.pages()).map((page) => page.url()), ['about:blank']);
