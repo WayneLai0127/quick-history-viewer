@@ -5,7 +5,7 @@ import { extensionWithWideScrollbar, textContrasts, useHarness } from './harness
 
 const LONG_TITLE = 'A long page title about spring jackets, waterproof boots and everything else that this shop sells';
 const LONG_PATH = `/untitled/${'segment/'.repeat(30)}`;
-const MESSAGES = ['No history for this site', 'This page has no site history', 'History could not be loaded'];
+const MESSAGES = ['No history for this site', 'This page has no site history', 'History could not be loaded', 'No matching pages'];
 
 async function openWithTwentyRows(t, options) {
   const harness = await useHarness(t, options);
@@ -44,6 +44,7 @@ const variable = (popup, name) => popup.evaluate((value) => {
   probe.remove();
   return color;
 }, name);
+const rgb = (color) => color.match(/\d+/g).map(Number);
 const useScheme = (popup, value) => popup.emulateMediaFeatures([{ name: 'prefers-color-scheme', value }]);
 
 test('20 rows fit the width, and long titles are cut to one line', async (t) => {
@@ -150,12 +151,17 @@ test('text has a contrast of at least 4.5 in light and dark', async (t) => {
     await useScheme(popup, scheme);
     backgrounds.push(await colorOf(popup, 'body', 'backgroundColor'));
     await popup.hover('h1');
-    await check(scheme, 5);
+    await check(scheme, 6);
+
+    const background = rgb(backgrounds.at(-1));
+    const placeholder = await popup.evaluate(() => getComputedStyle(document.getElementById('search'), '::placeholder').color);
+    assert.ok(contrast(rgb(placeholder), background) >= 4.5, `${scheme}, placeholder`);
+    assert.ok(contrast(rgb(await colorOf(popup, '#search', 'borderTopColor')), background) >= 3, `${scheme}, field border`);
 
     await popup.hover('#rows li');
     assert.equal(await colorOf(popup, '#rows li', 'backgroundColor'), await variable(popup, '--hover'));
     assert.equal(await colorOf(popup, '#rows a', 'color'), await variable(popup, '--accent'));
-    await check(`${scheme}, hovered row`, 5);
+    await check(`${scheme}, hovered row`, 6);
   }
   assert.notEqual(backgrounds[0], backgrounds[1]);
 
@@ -168,7 +174,7 @@ test('text has a contrast of at least 4.5 in light and dark', async (t) => {
     }, message);
     for (const scheme of ['light', 'dark']) {
       await useScheme(popup, scheme);
-      await check(`${scheme}, message`, 2);
+      await check(`${scheme}, message`, 3);
     }
   }
 });
