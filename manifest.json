@@ -1,22 +1,26 @@
 {
 	"manifest_version" : 3,
-	"name" : "historyTracker",
+	"name" : "Quick History Viewer",
 	"description" : "Extension to track history on current url",
 	"version" : "1.2",	
 	"action": {
-		"default_title" : "historyTracker",
-		"default_icon" : "icon.png",
+		"default_title" : "Quick History Viewer",
+		"default_icon" : {
+			"16" : "icons/icon16.png",
+			"48" : "icons/icon48.png",
+			"128" : "icons/icon128.png"
+		},
 		"default_popup" : "popup.html"
 	},
 	"commands" : {
-		"shortcut-key to activate popup.html" : {
-			"suggested_key" : {"default" : "Alt+1"},
-			"description" : "activate popup",
-			"default_popup" : "popup.html"
+		"_execute_action" : {
+			"suggested_key" : {"default" : "Alt+1"}
 		}
 	},
 	"icons" : {
-		"128" : "icon128.png"
+		"16" : "icons/icon16.png",
+		"48" : "icons/icon48.png",
+		"128" : "icons/icon128.png"
 	},
 	"permissions" : [
 		"tabs",

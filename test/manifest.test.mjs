@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cpSync, readdirSync, rmSync } from 'node:fs';
+import { cpSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { extensionAt, missingFiles, readManifest, referencedFiles, repoRoot, temporaryDirectory } from './harness/extension.mjs';
@@ -11,6 +11,27 @@ test('the manifest is version 3 and has the required fields', () => {
   assert.ok(manifest.name);
   assert.match(manifest.version, /^\d+(\.\d+){0,3}$/);
   assert.ok(manifest.action.default_popup);
+});
+
+test('the extension is called Quick History Viewer everywhere', () => {
+  const { name, action } = readManifest(repoRoot);
+  assert.deepEqual([name, action.default_title], ['Quick History Viewer', 'Quick History Viewer']);
+});
+
+test('Alt+1 opens the popup and there is no other command', () => {
+  assert.deepEqual(readManifest(repoRoot).commands, { _execute_action: { suggested_key: { default: 'Alt+1' } } });
+});
+
+test('every icon is a PNG of the size it is listed under', () => {
+  const { icons, action } = readManifest(repoRoot);
+  for (const set of [icons, action.default_icon]) {
+    assert.deepEqual(Object.keys(set), ['16', '48', '128']);
+    for (const [size, file] of Object.entries(set)) {
+      const png = readFileSync(path.join(repoRoot, file));
+      assert.equal(png.toString('latin1', 0, 8), '\x89PNG\r\n\x1a\n', file);
+      assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [Number(size), Number(size)], file);
+    }
+  }
 });
 
 test('every file the extension refers to exists', () => {
