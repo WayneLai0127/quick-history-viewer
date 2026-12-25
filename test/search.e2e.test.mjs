@@ -75,10 +75,12 @@ test('typed HTML is only text', async (t) => {
 
 test('typing keeps the message of a list that is empty anyway', async (t) => {
   const harness = await useHarness(t);
+  const url = await harness.visit('shop', '/');
+  await (await harness.openPopup()).evaluate((page) => chrome.history.deleteUrl({ url: page }), url);
   const popup = await harness.openPopup();
-  await popup.waitForFunction(() => document.getElementById('message').innerText === 'This page has no site history');
+  await popup.waitForFunction(() => document.getElementById('message').innerText === 'No history for this site');
   await search(harness, popup, 'shop');
-  assert.equal(await message(popup), 'This page has no site history');
+  assert.equal(await message(popup), 'No history for this site');
 });
 
 test('text typed before the history has loaded, and after a rerun, is applied', async (t) => {
@@ -98,7 +100,7 @@ test('text typed before the history has loaded, and after a rerun, is applied', 
   await popup.reload();
   await popup.waitForFunction(() => window.release);
   assert.deepEqual(await search(harness, popup, 'cart'), []);
-  assert.equal(await message(popup), '');
+  await popup.waitForFunction(() => document.getElementById('message').innerText === 'Loading…');
   await popup.evaluate(() => window.release());
   assert.deepEqual(hrefs(await harness.waitForRows(popup)), [cart]);
 
@@ -112,8 +114,10 @@ test('text typed before the history has loaded, and after a rerun, is applied', 
       await new Promise((resolve) => { releases.push(resolve); });
       return items;
     };
-    for (let run = 0; run < 2; run++) document.dispatchEvent(new Event('DOMContentLoaded'));
-    while (releases.length < 2) await new Promise((resolve) => { setTimeout(resolve); });
+    for (let run = 1; run <= 2; run++) {
+      document.dispatchEvent(new Event('DOMContentLoaded'));
+      while (releases.length < run) await new Promise((resolve) => { setTimeout(resolve); });
+    }
     releases[1]();
     await new Promise((resolve) => { setTimeout(resolve, 50); });
     releases[0]();
@@ -134,6 +138,14 @@ test('unfinished input of an input method does not filter', async (t) => {
   await session.send('Input.imeSetComposition', { text: 'ㄉㄨㄥ', selectionStart: 3, selectionEnd: 3 });
   assert.equal(await popup.$eval('#search', (node) => node.value), 'ㄉㄨㄥ');
   assert.deepEqual(await harness.readRows(popup), all);
+
+  // Also when a load ends in the meantime.
+  const added = harness.sites.page('shop', '/added');
+  await popup.evaluate(async (url) => {
+    await chrome.history.addUrl({ url });
+    document.dispatchEvent(new Event('DOMContentLoaded'));
+  }, added);
+  assert.equal((await harness.waitForRows(popup, (rows) => rows[0]?.href === added)).length, 3);
   await session.send('Input.insertText', { text: '東' });
   assert.equal(await popup.$eval('#search', (node) => node.value), '東');
   assert.deepEqual(names(await harness.readRows(popup)), ['東京']);

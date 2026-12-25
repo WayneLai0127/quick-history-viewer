@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { setTimeout as wait } from 'node:timers/promises';
 import { extensionWithWideScrollbar } from '../harness/index.mjs';
 
+const AFTER = '98c23e2';
 const BEFORE = '0ddd047';
 const LONG_TITLE = 'Spring jackets, waterproof boots and everything else you need for a long walk in the rain';
 const TITLES = ['Shop home', 'Blue running shoes, size 42', 'Help and contact', 'Search results for "jackets"', 'Your orders'];
@@ -33,7 +34,7 @@ async function scroll(popup) {
 
 export default async function layoutDark({ startHarness, clip, extensionAt }) {
   const before = await startHarness({ extensionPath: extensionAt(BEFORE) });
-  const after = await startHarness();
+  const after = await startHarness({ extensionPath: extensionAt(AFTER) });
   await Promise.all([before, after].map(visitAll));
   const popups = [await openPopup(before), await openPopup(after)];
   const [, popup] = popups;

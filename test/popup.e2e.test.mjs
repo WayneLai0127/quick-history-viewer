@@ -51,16 +51,17 @@ test('running the popup logic again replaces the rows', async (t) => {
   const rows = await harness.waitForRows(popup, (all) => all.some((row) => row.href === added));
   assert.deepEqual(rows.map((row) => row.href), [added, order, cart]);
 
-  // Two runs at the same time.
+  // Two runs at the same time: the second starts while the first one searches.
   await popup.evaluate(() => {
     const search = chrome.history.search.bind(chrome.history);
     window.searches = 0;
+    let started = 0;
     chrome.history.search = (query) => {
+      if (++started === 1) document.dispatchEvent(new Event('DOMContentLoaded'));
       const result = search(query);
       result.then(() => window.searches++);
       return result;
     };
-    document.dispatchEvent(new Event('DOMContentLoaded'));
     document.dispatchEvent(new Event('DOMContentLoaded'));
   });
   await popup.waitForFunction(() => window.searches === 2);

@@ -7,7 +7,6 @@ import { temporaryDirectory } from './harness/extension.mjs';
 import { useHarness } from './harness/index.mjs';
 
 const NO_HISTORY = 'No history for this site';
-const NO_SITE = 'This page has no site history';
 const FAILED = 'History could not be loaded';
 
 const hrefs = (rows) => rows.map((row) => row.href);
@@ -52,17 +51,40 @@ test('pages of this site show even behind 600 newer pages of a subdomain', async
   assert.deepEqual(hrefs(await harness.waitForRows(await harness.openPopup())), [own]);
 });
 
-test('a tab with no site shows a message and no error', async (t) => {
+// The popup of a tab with no site: all sites are chosen, and nothing else can be.
+async function expectAllSites(harness, popup, urls) {
+  const rows = await harness.waitForRows(popup);
+  assert.deepEqual(hrefs(rows), urls);
+  assert.ok(await messageHidden(popup));
+  assert.deepEqual(await popup.$$eval('#scope input', (all) => all.map((node) => [node.id, node.checked, node.disabled, node.parentElement.title])), [
+    ['site', false, true, 'This page has no site'],
+    ['all', true, false, ''],
+  ]);
+}
+
+test('a tab with no site lists all sites, without local files', async (t) => {
   const harness = await useHarness(t);
-  await harness.visit('shop', '/', { title: 'Shop' });
+  const shop = await harness.visit('shop', '/', { title: 'Shop' });
+  const news = await harness.visit('news', '/', { title: 'News' });
   const file = path.join(temporaryDirectory(), 'local.html');
   writeFileSync(file, '<title>Local file</title>');
-  for (const url of ['about:blank', 'chrome://version/', pathToFileURL(file).href]) {
+  for (const url of [pathToFileURL(file).href, 'chrome://version/', 'about:blank']) {
     await harness.page.goto(url);
     const popup = await harness.openPopup();
-    await expectMessage(harness, popup, NO_SITE);
+    await expectAllSites(harness, popup, [news, shop]);
     assert.deepEqual(harness.popupErrors(popup), [], url);
   }
+  const popup = await harness.openPopup();
+  assert.ok((await harness.history(popup)).some((item) => item.title === 'Local file'));
+});
+
+test('a tab with no site and no history shows a message', async (t) => {
+  const harness = await useHarness(t);
+  const popup = await harness.openPopup();
+  await expectMessage(harness, popup, 'No history');
+  await popup.type('#search', 'shop');
+  await expectMessage(harness, popup, 'No history');
+  assert.deepEqual(harness.popupErrors(popup), []);
 });
 
 test('the message and the rows replace each other', async (t) => {
@@ -91,16 +113,19 @@ test('the message and the rows replace each other', async (t) => {
   assert.match(errors[0], /search failed/);
 });
 
-test('a tab without a readable address shows a message', async (t) => {
+test('a tab without a readable address lists all sites', async (t) => {
   const harness = await useHarness(t);
-  await harness.visit('shop', '/', { title: 'Shop' });
-  for (const tabs of [[], [{}]]) {
+  const shop = await harness.visit('shop', '/', { title: 'Shop' });
+  for (const [tabs, errors] of [[[], 0], [[{}], 0], [null, 1]]) {
     const popup = await harness.openPopup();
     await harness.waitForRows(popup);
-    await popup.evaluateOnNewDocument((result) => { chrome.tabs.query = async () => result; }, tabs);
+    await popup.evaluateOnNewDocument((result) => {
+      chrome.tabs.query = async () => result ?? Promise.reject(new Error('no tabs'));
+    }, tabs);
     await popup.reload();
-    await expectMessage(harness, popup, NO_SITE);
-    assert.deepEqual(harness.popupErrors(popup), []);
+    await popup.waitForFunction(() => document.getElementById('all').checked);
+    await expectAllSites(harness, popup, [shop]);
+    assert.equal(harness.popupErrors(popup).length, errors);
   }
 });
 

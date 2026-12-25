@@ -8,7 +8,14 @@
 </head>
 <body>
 <header>
-  <h1>Recent history</h1>
+  <div class="bar">
+    <h1>Recent history</h1>
+    <fieldset id="scope" class="segments">
+      <legend class="visually-hidden">Pages of</legend>
+      <label><input type="radio" name="scope" id="site" checked>This site</label>
+      <label><input type="radio" name="scope" id="all">All sites</label>
+    </fieldset>
+  </div>
   <label class="visually-hidden" for="search">Search history</label>
   <input id="search" type="search" placeholder="Search titles and addresses" autocomplete="off" spellcheck="false" dir="auto" autofocus>
 </header>

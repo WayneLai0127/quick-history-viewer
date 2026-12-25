@@ -42,7 +42,18 @@ test('renderRows builds the rows', async (t) => {
 
   await t.test('one row: the title as the link, then the time', async () => {
     const { html, times } = await render(popup, [{ url, title: 'First', lastVisitTime }]);
-    assert.equal(html, `<li><a href="${url}" target="_blank" dir="auto" title="First\n${url}">First</a><span class="time">${times[0]}</span></li>`);
+    assert.equal(html, `<li><a href="${url}" target="_blank" dir="auto" title="First\n${url}">First</a><span class="meta"><span class="time">${times[0]}</span></span></li>`);
+  });
+
+  await t.test('the site follows the time when asked for', async () => {
+    const text = await popup.evaluate(async (item) => {
+      const { renderRows } = await import('/lib/render.js');
+      const list = document.createElement('ul');
+      renderRows(list, [item], { withSite: true });
+      return [...list.querySelectorAll('.meta > *')].map((node) => [node.className, node.textContent]);
+    }, { url: 'https://www.shop.example:8443/a', title: 'First', lastVisitTime });
+    assert.equal(text[0][0], 'time');
+    assert.deepEqual(text[1], ['site', 'shop.example:8443']);
   });
 
   await t.test('rows are appended in the given order', async () => {

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { ROW_SELECTOR } from '../harness/index.mjs';
 
+const AFTER = '0ddd047';
 const BEFORE = '8bbb6f9';
 const SIDES = `Left: before (${BEFORE}). Right: after.`;
 
@@ -18,7 +19,7 @@ const inspect = (popup, ownHosts) => popup.$$eval(ROW_SELECTOR, (rows, own) => r
 const messageOf = (popup) => popup.evaluate(() => document.getElementById('message')?.innerText);
 
 export default async function siteMatch({ startHarness, clip, extensionAt }) {
-  const pair = [await startHarness({ extensionPath: extensionAt(BEFORE) }), await startHarness()];
+  const pair = [await startHarness({ extensionPath: extensionAt(BEFORE) }), await startHarness({ extensionPath: extensionAt(AFTER) })];
   const both = (action) => Promise.all(pair.map(action));
   const visit = (name, path, title) => both((harness) => harness.visit(name, path, { title }));
 

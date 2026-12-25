@@ -1,55 +1,118 @@
 import { listed } from './lib/list.js';
 import { renderRows } from './lib/render.js';
-import { itemsOfSite, siteOf } from './lib/site.js';
+import { itemsOfSite, siteOf, webPages } from './lib/site.js';
 
 // The search also finds subdomains and pages that only mention the site. A low limit would let those crowd out the site itself.
 const MAX_RESULTS = 100_000;
+// The newest pages of all sites arrive at once, a long history takes seconds.
+const QUICK_RESULTS = 1000;
+// Until then the old rows stay, or the popup would shrink and grow on every switch.
+const LOADING_DELAY = 150;
+const NO_HISTORY = { site: 'No history for this site', all: 'No history' };
 
 const search = document.getElementById('search');
+const scopes = document.getElementById('scope').elements;
+const chosenScope = () => (scopes.all.checked ? 'all' : 'site');
+
 let tabSite;
-let runs = 0;
-let loaded;
+let results = {}; // by scope: { items, partial, failed, slow }, without items while loading
+let query = '';
+let shown;
 
 // Read once: the popup loses access to the address when the tab moves to another origin.
 async function readTabSite() {
-  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-  return siteOf(tab?.url);
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    return siteOf(tab?.url);
+  } catch (error) {
+    console.error(error);
+    return undefined;
+  }
 }
 
+const searchHistory = (text, maxResults) => chrome.history.search({ text, maxResults, startTime: 0 });
+
+async function start() {
+  const started = results = {};
+  if (!await (tabSite ??= readTabSite())) {
+    scopes.site.disabled = true;
+    scopes.site.parentElement.title = 'This page has no site';
+    scopes.all.checked = true;
+  }
+  if (started === results) load();
+}
+
+// Loads the chosen scope unless that is done or under way.
 async function load() {
-  const run = ++runs;
-  let items = [];
-  let text = '';
+  const scope = chosenScope();
+  if (results[scope] && !results[scope].failed) return;
+  const result = results[scope] = {}; // a rerun makes new ones, so a late answer cannot replace newer rows
+  setTimeout(() => {
+    result.slow = true;
+    show();
+  }, LOADING_DELAY);
   try {
-    const site = await (tabSite ??= readTabSite());
-    if (site) {
-      items = itemsOfSite(await chrome.history.search({ text: site, maxResults: MAX_RESULTS, startTime: 0 }), site);
-      if (!items.length) text = 'No history for this site';
+    if (scope === 'site') {
+      const site = await tabSite;
+      result.items = itemsOfSite(await searchHistory(site, MAX_RESULTS), site);
     } else {
-      text = 'This page has no site history';
+      const newest = await searchHistory('', QUICK_RESULTS);
+      result.partial = newest.length === QUICK_RESULTS;
+      result.items = webPages(newest);
+      if (result.partial && result === results.all) {
+        show();
+        result.items = webPages(await searchHistory('', MAX_RESULTS));
+        result.partial = false;
+      }
     }
   } catch (error) {
     console.error(error);
-    text = 'History could not be loaded';
+    result.items ??= [];
+    result.failed = true;
   }
-  if (run !== runs) return; // a newer run has started
-  loaded = { items, text };
   show();
 }
 
-// Shows the loaded items that match the search field.
+// Shows what is loaded of the chosen scope, filtered by the query.
 function show() {
-  if (!loaded) return;
-  const items = listed(loaded.items, { query: search.value });
-  const list = document.getElementById('rows');
-  list.replaceChildren();
-  renderRows(list, items);
+  const scope = chosenScope();
+  const { items, partial, failed, slow } = results[scope] ?? {};
+  let rows = items ? listed(items, { query }) : [];
+  // Part of the history is enough for the newest pages, but not to search.
+  const incomplete = !items || (partial && (query.trim() || rows.length < 20));
+  const loading = incomplete && !failed;
+  if (loading && !slow) return;
+  if (incomplete) rows = [];
+
+  // Replacing equal rows would lose the focus or a click in progress.
+  const next = JSON.stringify([scope, rows]);
+  if (next !== shown) {
+    shown = next;
+    const list = document.getElementById('rows');
+    list.replaceChildren();
+    renderRows(list, rows, { withSite: scope === 'all' });
+  }
+
+  let text = '';
+  if (loading) text = 'Loading…';
+  else if (failed && !rows.length) text = 'History could not be loaded';
+  else if (!items.length) text = NO_HISTORY[scope];
+  else if (!rows.length) text = 'No matching pages';
   const message = document.getElementById('message');
-  message.textContent = loaded.text || (items.length ? '' : 'No matching pages');
-  message.hidden = !message.textContent;
+  message.textContent = text;
+  message.hidden = !text;
+}
+
+function applyQuery() {
+  query = search.value;
+  show();
 }
 
 // Unfinished input of an input method is not searched for.
-search.addEventListener('input', (event) => event.isComposing || show());
-search.addEventListener('compositionend', show);
-document.addEventListener('DOMContentLoaded', load);
+search.addEventListener('input', (event) => event.isComposing || applyQuery());
+search.addEventListener('compositionend', applyQuery);
+document.getElementById('scope').addEventListener('change', () => {
+  load();
+  show();
+});
+document.addEventListener('DOMContentLoaded', start);
