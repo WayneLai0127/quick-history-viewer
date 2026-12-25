@@ -52,3 +52,17 @@ test('special characters are ordinary text', () => {
   for (const query of ['.*', '(', '[', '?', '<b>', '</b>']) assert.deepEqual(titles(items, query), [items[0].title], query);
   assert.deepEqual(titles(items, '\\'), []);
 });
+
+test('the most visited come first, and equal counts keep the given order', () => {
+  const items = [2, undefined, 7, 0, 2, 1, 7].map((visitCount, i) => ({ ...page(`Item ${i}`), visitCount }));
+  const before = structuredClone(items);
+  assert.deepEqual(listed(items, { mostVisited: true }).map((item) => item.title), [2, 6, 0, 4, 5, 1, 3].map((i) => `Item ${i}`));
+  assert.deepEqual(items, before);
+});
+
+test('all matches are ranked before the list is cut', () => {
+  const items = many.map((item, i) => ({ ...item, visitCount: i }));
+  const first = (query) => listed(items, { query, mostVisited: true, limit: 2 }).map((item) => item.title);
+  assert.deepEqual(first(''), ['Item 599', 'Item 598']);
+  assert.deepEqual(first('special'), ['Item 576', 'Item 552']);
+});

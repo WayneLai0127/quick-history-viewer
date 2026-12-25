@@ -41,7 +41,8 @@ const toolbar = (popup) => popup.evaluate(() => {
   const middle = ({ top, bottom }) => (top + bottom) / 2;
   return {
     oneLine: Math.abs(middle(box('h1')) - middle(box('#scope'))) < 1 && box('h1').height === 20 && box('h1').right < box('#scope').left,
-    left: Math.min(box('h1').left, box('#search').left),
+    left: Math.min(box('h1').left, box('#search').left, box('#sort').left),
+    spaceForExport: clientWidth - 16 - box('#sort').right >= 110,
     right: clientWidth - Math.max(box('#scope').right, box('#search').right),
   };
 });
@@ -77,10 +78,11 @@ test('20 rows fit the width, and long titles are cut to one line', async (t) => 
   assert.equal(heights.length, 1, `Row heights: ${heights}`);
 
   await t.test('the controls fit beside the heading', async () => {
-    assert.deepEqual(await toolbar(popup), { oneLine: true, left: 16, right: 16 });
+    assert.deepEqual(await toolbar(popup), { oneLine: true, left: 16, spaceForExport: true, right: 16 });
   });
 
-  await t.test('a very long time does not wrap', async () => {
+  await t.test('a very long second line does not wrap', async () => {
+    await popup.$$eval('.visits', (all) => { all[4].textContent = 'many-long-host-names.'.repeat(9); });
     await popup.$$eval('.time', (all) => { all[3].textContent = 'Donnerstag, 25. Dezember 2025 '.repeat(5); });
     assert.deepEqual((await measure(popup)).heights, heights);
   });
@@ -128,7 +130,7 @@ test('a scrollbar that takes space causes no sideways scroll', async (t) => {
   assert.equal(window - content, 15, 'The scrollbar takes no space');
   assert.equal(scroll, content);
   assert.ok(content >= 330, `Only ${content}px are left`);
-  assert.deepEqual(await toolbar(popup), { oneLine: true, left: 16, right: 16 });
+  assert.deepEqual(await toolbar(popup), { oneLine: true, left: 16, spaceForExport: true, right: 16 });
 });
 
 test('the whole row is the link', async (t) => {
@@ -168,12 +170,12 @@ test('text has a contrast of at least 4.5 in light and dark', async (t) => {
     await useScheme(popup, scheme);
     backgrounds.push(await colorOf(popup, 'body', 'backgroundColor'));
     await popup.hover('h1');
-    await check(scheme, 9);
+    await check(scheme, 16);
 
     const background = rgb(backgrounds.at(-1));
     const placeholder = await popup.evaluate(() => getComputedStyle(document.getElementById('search'), '::placeholder').color);
     assert.ok(contrast(rgb(placeholder), background) >= 4.5, `${scheme}, placeholder`);
-    for (const selector of ['#search', '#scope']) {
+    for (const selector of ['#search', '#scope', '#sort']) {
       assert.ok(contrast(rgb(await colorOf(popup, selector, 'borderTopColor')), background) >= 3, `${scheme}, border of ${selector}`);
     }
     assert.equal(await colorOf(popup, '#search', 'backgroundColor'), backgrounds.at(-1));
@@ -181,13 +183,13 @@ test('text has a contrast of at least 4.5 in light and dark', async (t) => {
 
     await popup.$eval('#site', (node) => { node.disabled = true; });
     assert.equal(await colorOf(popup, '#scope label', 'color'), await variable(popup, '--muted'));
-    await check(`${scheme}, disabled choice`, 9);
+    await check(`${scheme}, disabled choice`, 16);
     await popup.$eval('#site', (node) => { node.disabled = false; });
 
     await popup.hover('#rows li');
     assert.equal(await colorOf(popup, '#rows li', 'backgroundColor'), await variable(popup, '--hover'));
     assert.equal(await colorOf(popup, '#rows a', 'color'), await variable(popup, '--accent'));
-    await check(`${scheme}, hovered row`, 9);
+    await check(`${scheme}, hovered row`, 16);
   }
   assert.notEqual(backgrounds[0], backgrounds[1]);
 
@@ -200,7 +202,7 @@ test('text has a contrast of at least 4.5 in light and dark', async (t) => {
     }, message);
     for (const scheme of ['light', 'dark']) {
       await useScheme(popup, scheme);
-      await check(`${scheme}, message`, 6);
+      await check(`${scheme}, message`, 9);
     }
   }
 });

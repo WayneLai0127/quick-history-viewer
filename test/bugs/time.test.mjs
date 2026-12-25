@@ -10,7 +10,7 @@ for (const timezone of ['Pacific/Kiritimati', 'Pacific/Pago_Pago']) {
     const [row] = await harness.waitForRows(popup);
     const [{ lastVisitTime }] = (await harness.history(popup)).filter((item) => item.url === url);
     const expected = new Date(lastVisitTime).toLocaleString('en-US', { timeZone: timezone });
-    const shown = row.text.replace('Shopping cart', '');
+    const shown = await popup.$eval('.time', (node) => node.innerText);
     assert.ok(showsLocalTime(shown, lastVisitTime, timezone), `"${row.text}" is not the local time ${expected}`);
   });
 }
