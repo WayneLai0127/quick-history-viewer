@@ -1,0 +1,16 @@
+{
+  "name": "quick-history-viewer",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.19.0"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=1 --test-timeout=60000 \"test/**/*.test.mjs\"",
+    "record": "node scripts/record.mjs"
+  },
+  "devDependencies": {
+    "puppeteer-core": "26.3.0"
+  }
+}

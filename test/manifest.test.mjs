@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict';
+import { cpSync, readdirSync, rmSync } from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { extensionAt, missingFiles, readManifest, referencedFiles, repoRoot, temporaryDirectory } from './harness/extension.mjs';
+import { fixtureExtension } from './harness/fixture-extension.mjs';
+
+test('the manifest is version 3 and has the required fields', () => {
+  const manifest = readManifest(repoRoot);
+  assert.equal(manifest.manifest_version, 3);
+  assert.ok(manifest.name);
+  assert.match(manifest.version, /^\d+(\.\d+){0,3}$/);
+  assert.ok(manifest.action.default_popup);
+});
+
+test('every file the extension refers to exists', () => {
+  assert.deepEqual(missingFiles(repoRoot), []);
+});
+
+test('a missing file is reported, whichever one it is', () => {
+  const files = referencedFiles(repoRoot);
+  assert.ok(files.includes(path.posix.normalize(readManifest(repoRoot).action.default_popup)));
+  for (const file of files) {
+    const copy = temporaryDirectory();
+    for (const each of ['manifest.json', ...files]) cpSync(path.join(repoRoot, each), path.join(copy, each));
+    rmSync(path.join(copy, file));
+    assert.ok(missingFiles(copy).includes(file), `${file} was not reported`);
+  }
+});
+
+test('files are followed through HTML, CSS and static imports', () => {
+  const directory = fixtureExtension({
+    body: '<link rel=stylesheet href="popup.css"><img src="/logo.png"><a href="gone.html">x</a><!-- <script src="old.js"></script> -->',
+    script: "import { a } from './lib/a.js';\nimport 'node-package';",
+    files: {
+      'popup.css': 'body { background: url("bg.png"), url(data:image/png;base64,AA) }',
+      'lib/a.js': "import {\n  b,\n} from './b.js';\nexport const a = b;",
+    },
+  });
+  assert.deepEqual(missingFiles(directory), ['bg.png', 'lib/b.js', 'logo.png']);
+});
+
+test('no root entry starts with an underscore, because Chrome then refuses the extension', () => {
+  assert.deepEqual(readdirSync(repoRoot).filter((name) => name.startsWith('_') && name !== '_locales'), []);
+});
+
+test('extensionAt unpacks a complete extension from a git ref', () => {
+  assert.deepEqual(missingFiles(extensionAt('HEAD')), []);
+});

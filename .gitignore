@@ -8,8 +8,10 @@ dist/
 .DS_Store
 Thumbs.db
 
-# Ignore npm and yarn package lock files
-package-lock.json
+# Ignore recordings (they are published on the pr-evidence branch)
+evidence/
+
+# Ignore yarn package lock file
 yarn.lock
 
 # Ignore log files
