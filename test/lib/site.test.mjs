@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { itemsOfSite, siteOf } from '../../lib/site.js';
+import { itemsOfSite, siteOf, webPages } from '../../lib/site.js';
 
 test('lib/site.js loads without chrome or document', () => {
   assert.equal(typeof chrome, 'undefined');
@@ -49,4 +49,10 @@ test('itemsOfSite keeps the exact site, newest first, without a limit', () => {
 
   const many = Array.from({ length: 30 }, (_, i) => ({ url: `https://shop.example/${i}`, lastVisitTime: i }));
   assert.deepEqual(itemsOfSite(many, 'shop.example').map((item) => item.lastVisitTime), Array.from({ length: 30 }, (_, i) => 29 - i));
+});
+
+test('webPages keeps the pages of every site, newest first', () => {
+  const items = ['https://shop.example/', 'file:///a.html', 'http://news.example/', 'chrome-extension://abc/a.html', 'https://sub.shop.example/']
+    .map((url, i) => ({ url, lastVisitTime: i }));
+  assert.deepEqual(webPages(items).map((item) => item.lastVisitTime), [4, 2, 0]);
 });

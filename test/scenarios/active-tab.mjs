@@ -1,6 +1,7 @@
 // What the popup may read with `tabs` and with `activeTab`, then the popup working with `activeTab`.
 import assert from 'node:assert/strict';
 
+const AFTER = '7b098ee';
 const BEFORE = '0ddd047';
 
 const facts = (popup) => popup.evaluate(async () => {
@@ -22,7 +23,7 @@ const describe = ({ permissions, warnings, urls: [shop, news] }) => [
 
 export default async function activeTab({ startHarness, clip, extensionAt }) {
   const before = await startHarness({ extensionPath: extensionAt(BEFORE) });
-  const after = await startHarness();
+  const after = await startHarness({ extensionPath: extensionAt(AFTER) });
   const results = [];
   for (const harness of [before, after]) {
     await harness.visit('shop', '/', { title: 'Shop home' });
