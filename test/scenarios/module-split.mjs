@@ -84,7 +84,8 @@ export default async function moduleSplit({ startHarness, clip, extensionAt }) {
 
   await compare('Tab with no site', async (popup, errors) => {
     const deadline = Date.now() + 5_000;
-    while (!errors.length && Date.now() < deadline) await popup.evaluate(() => new Promise(requestAnimationFrame));
+    while (!errors.length && Date.now() < deadline) await wait(50);
+    await wait(300); // a second error would arrive now
     assert.equal(errors.length, 1);
     assert.match(errors[0], /Missing required property 'text'/);
     return snapshot(popup);
@@ -97,10 +98,22 @@ export default async function moduleSplit({ startHarness, clip, extensionAt }) {
   });
   await compare('Popup logic run twice', async (popup, errors) => {
     await waitForRowCount(popup, 20);
-    await popup.evaluate(() => document.dispatchEvent(new Event('DOMContentLoaded')));
+    await popup.evaluate(() => {
+      window.queries = [];
+      for (const [api, name] of [[chrome.tabs, 'query'], [chrome.history, 'search']]) {
+        const original = api[name].bind(api);
+        api[name] = (...args) => {
+          window.queries.push([name, args[0]]);
+          return original(...args);
+        };
+      }
+      document.dispatchEvent(new Event('DOMContentLoaded'));
+    });
     await waitForRowCount(popup, 60);
     assert.deepEqual(errors, []);
-    return snapshot(popup);
+    const queries = await popup.evaluate(() => window.queries);
+    assert.deepEqual(queries.map(([name]) => name), ['query', 'search']);
+    return { ...await snapshot(popup), queries };
   });
   console.log(results.join('\n'));
 
@@ -113,6 +126,7 @@ export default async function moduleSplit({ startHarness, clip, extensionAt }) {
     popups.push(popup);
   }
   await clip(popups, { caption: `Left: before (${BEFORE}). Right: after, split into modules. Same visits in two Chromes.` }, async () => {
+    await wait(3000);
     for (let step = 0; step < 12; step++) {
       await Promise.all(popups.map((popup) => popup.evaluate(() => scrollBy({ top: 100, behavior: 'smooth' }))));
       await wait(400);
@@ -121,7 +135,7 @@ export default async function moduleSplit({ startHarness, clip, extensionAt }) {
 
   await shared.page.goto(shared.sites.textPage(
     'Before and after in one Chrome, same history',
-    `Compared: table HTML, popup size, position and computed style of every element.\n\n${results.join('\n\n')}`,
+    `Compared: table HTML, popup size, position and computed style of every element. On the second run also the arguments of both Chrome queries.\n\n${results.join('\n\n')}`,
   ));
   await clip(shared.page, { caption: 'Result of the exact comparison. Nothing is normalised.', hold: 5 });
 }
