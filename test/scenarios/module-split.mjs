@@ -117,14 +117,17 @@ export default async function moduleSplit({ startHarness, clip, extensionAt }) {
   });
   console.log(results.join('\n'));
 
+  const pair = [await startHarness({ extensionPath: extensionAt(BEFORE) }), await startHarness()];
+  await Promise.all(pair.map(visitAll));
   const popups = [];
-  for (const options of [{ extensionPath: extensionAt(BEFORE) }, {}]) {
-    const harness = await startHarness(options);
-    await visitAll(harness);
+  const texts = [];
+  for (const harness of pair) {
     const popup = await harness.openPopup();
-    await harness.waitForRows(popup, (rows) => rows.length === 20);
+    const rows = await harness.waitForRows(popup, (all) => all.length === 20);
     popups.push(popup);
+    texts.push(rows.map((row) => row.text));
   }
+  assert.deepEqual(texts[1], texts[0], 'The visits crossed a minute. Record again');
   await clip(popups, { caption: `Left: before (${BEFORE}). Right: after, split into modules. Same visits in two Chromes.` }, async () => {
     await wait(3000);
     for (let step = 0; step < 12; step++) {
