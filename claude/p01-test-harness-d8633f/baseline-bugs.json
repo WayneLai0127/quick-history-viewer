@@ -1,7 +1,7 @@
 {
   "scenario": "baseline-bugs",
-  "head": "2b3db9c339c35805dd29a96db9e81466094a5aba",
+  "head": "f0696cf4dea9e9fcdca1176cf2702e5b1f416e02",
   "dirty": false,
-  "recordedAt": "2026-12-25T04:15:11.572Z",
-  "gifBytes": 90085
+  "recordedAt": "2026-12-25T04:26:56.681Z",
+  "gifBytes": 90239
 }
