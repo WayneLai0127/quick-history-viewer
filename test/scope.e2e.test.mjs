@@ -119,10 +119,18 @@ test('when the rest of a long history cannot be loaded, the newest pages stay', 
   assert.equal(await message(popup), '');
   assert.equal(harness.popupErrors(popup).length, 1);
 
-  await popup.type('#search', 'own');
+  // Part of the history is neither searched nor ranked.
+  await choose(popup, 'visited');
+  assert.deepEqual(await harness.readRows(popup), []);
+  assert.equal(await message(popup), 'History could not be loaded');
+  await choose(popup, 'recent');
+  assert.deepEqual(await harness.readRows(popup), newest);
+  await popup.type('#search', 'news');
   assert.deepEqual(await harness.readRows(popup), []);
   assert.equal(await message(popup), 'History could not be loaded');
 
+  await popup.click('#search', { count: 3 });
+  await popup.keyboard.type('own');
   await choose(popup, 'site');
   await choose(popup, 'all');
   for (const index of [2, 3]) {

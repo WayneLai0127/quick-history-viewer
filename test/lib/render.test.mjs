@@ -45,15 +45,17 @@ test('renderRows builds the rows', async (t) => {
     assert.equal(html, `<li><a href="${url}" target="_blank" dir="auto" title="First\n${url}">First</a><span class="meta"><span class="time">${times[0]}</span></span></li>`);
   });
 
-  await t.test('the site follows the time when asked for', async () => {
-    const text = await popup.evaluate(async (item) => {
+  await t.test('the visits and, when asked for, the site follow the time', async () => {
+    const meta = (visitCount, withSite) => popup.evaluate(async (item, options) => {
       const { renderRows } = await import('/lib/render.js');
       const list = document.createElement('ul');
-      renderRows(list, [item], { withSite: true });
-      return [...list.querySelectorAll('.meta > *')].map((node) => [node.className, node.textContent]);
-    }, { url: 'https://www.shop.example:8443/a', title: 'First', lastVisitTime });
-    assert.equal(text[0][0], 'time');
-    assert.deepEqual(text[1], ['site', 'shop.example:8443']);
+      renderRows(list, [item], options);
+      const line = list.querySelector('.meta');
+      return { parts: [...line.children].map((node) => node.className), text: line.textContent.slice(line.firstChild.textContent.length) };
+    }, { url: 'https://www.shop.example:8443/a', title: 'First', lastVisitTime, visitCount }, { withSite });
+    assert.deepEqual(await meta(1, false), { parts: ['time', 'visits'], text: ' · 1 visit' });
+    assert.deepEqual(await meta(1234567, true), { parts: ['time', 'visits', 'site'], text: ' · 1,234,567 visits · shop.example:8443' });
+    for (const none of [0, undefined]) assert.deepEqual(await meta(none, true), { parts: ['time', 'site'], text: ' · shop.example:8443' });
   });
 
   await t.test('rows are appended in the given order', async () => {

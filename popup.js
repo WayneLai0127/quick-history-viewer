@@ -12,6 +12,7 @@ const NO_HISTORY = { site: 'No history for this site', all: 'No history' };
 
 const search = document.getElementById('search');
 const scopes = document.getElementById('scope').elements;
+const mostVisited = document.getElementById('visited');
 const chosenScope = () => (scopes.all.checked ? 'all' : 'site');
 
 let tabSite;
@@ -73,13 +74,13 @@ async function load() {
   show();
 }
 
-// Shows what is loaded of the chosen scope, filtered by the query.
+// Shows what is loaded of the chosen scope, filtered and sorted as chosen.
 function show() {
   const scope = chosenScope();
   const { items, partial, failed, slow } = results[scope] ?? {};
-  let rows = items ? listed(items, { query }) : [];
-  // Part of the history is enough for the newest pages, but not to search.
-  const incomplete = !items || (partial && (query.trim() || rows.length < 20));
+  let rows = items ? listed(items, { query, mostVisited: mostVisited.checked }) : [];
+  // Part of the history is enough for the newest pages, but not to search or rank.
+  const incomplete = !items || (partial && (query.trim() || mostVisited.checked || rows.length < 20));
   const loading = incomplete && !failed;
   if (loading && !slow) return;
   if (incomplete) rows = [];
@@ -115,4 +116,5 @@ document.getElementById('scope').addEventListener('change', () => {
   load();
   show();
 });
+document.getElementById('sort').addEventListener('change', show);
 document.addEventListener('DOMContentLoaded', start);

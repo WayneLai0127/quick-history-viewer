@@ -53,6 +53,10 @@ h1 {
   gap: 8px;
 }
 
+#search + .bar {
+  margin-top: 8px;
+}
+
 /* Radio buttons that look like one split button. */
 .segments {
   display: flex;
@@ -163,7 +167,7 @@ h1 {
 }
 
 #rows a {
-  scroll-margin: 97px 0 24px; /* keeps a focused row clear of the header, and its time in view */
+  scroll-margin: 131px 0 24px; /* keeps a focused row clear of the header, and its time in view */
   color: var(--text);
   font-weight: 500;
   text-decoration: none;
