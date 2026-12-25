@@ -1,6 +1,8 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import puppeteer, { TargetCloseError } from 'puppeteer-core';
-import { readManifest, repoRoot } from './extension.mjs';
+import { readManifest, repoRoot, temporaryDirectory } from './extension.mjs';
 import { startSites } from './sites.mjs';
 
 export { textContrasts } from './contrast.mjs';
@@ -48,13 +50,16 @@ export async function startHarness({ extensionPath = repoRoot, ...launchOptions 
   let browser;
   try {
     browser = await launchChrome(launchOptions);
+    // Even a throwaway profile saves to the real Downloads folder. This holds as long as the session is attached.
+    const downloads = await browser.target().createCDPSession();
+    await saveTo(downloads, temporaryDirectory());
     const extension = await browser.installExtension(extensionPath);
     const popupUrl = `chrome-extension://${extension.id}/${readManifest(extensionPath).action.default_popup}`;
     const startPages = await browser.pages();
     const page = await browser.newPage();
     for (const startPage of startPages) await startPage.close();
     await page.setViewport({ width: 600, height: 500 });
-    const harness = new Harness({ browser, extension, sites, popupUrl, page });
+    const harness = new Harness({ browser, downloads, extension, sites, popupUrl, page });
     harnesses.set(browser, harness);
     return harness;
   } catch (error) {
@@ -63,6 +68,8 @@ export async function startHarness({ extensionPath = repoRoot, ...launchOptions 
     throw error;
   }
 }
+
+const saveTo = (session, downloadPath) => session.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath });
 
 // For tests: the harness is closed when test `t` ends, whatever the result.
 export async function useHarness(t, options) {
@@ -167,6 +174,26 @@ class Harness {
     });
     const [target] = await Promise.all([opened, acted]);
     return target.page();
+  }
+
+  // Runs `action`, which saves one file, and returns its name and content.
+  async download(action) {
+    const folder = temporaryDirectory();
+    await saveTo(this.downloads, folder);
+    await action();
+    // Chrome's download events are lost when the popup closes, so watch the folder.
+    const deadline = Date.now() + 10_000;
+    let previous = 0;
+    for (;;) {
+      const names = readdirSync(folder);
+      const [name] = names;
+      const finished = names.length === 1 && !/^\.|\.crdownload$/.test(name);
+      const bytes = finished ? readFileSync(path.join(folder, name)) : Buffer.alloc(0);
+      if (bytes.length && bytes.length === previous) return { name, bytes, text: bytes.toString('utf8') };
+      if (Date.now() > deadline) throw new Error(`No finished download: ${JSON.stringify(names)}`);
+      previous = bytes.length;
+      await wait(50);
+    }
   }
 
   async close() {

@@ -33,6 +33,7 @@ test('…', async (t) => {
 | Errors in the popup | `harness.popupErrors(popup)` |
 | What Chrome recorded | `harness.history(popup, text)` |
 | A tab opened by a click or key | `harness.waitForNewPage(() => popup.keyboard.press('Enter'))` |
+| A file the popup saves | `harness.download(() => popup.click('#export-csv'))` gives `{ name, bytes, text }`. Nothing reaches the real Downloads folder |
 | Dark mode | `popup.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }])` |
 | Compare a shown time with the true one | `showsLocalTime(text, ms, timeZone)`. Pass the date and time only: other digits in the text count too |
 

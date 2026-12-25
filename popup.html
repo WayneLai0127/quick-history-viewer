@@ -24,6 +24,11 @@
       <label><input type="radio" name="sort" id="recent" checked>Recent</label>
       <label><input type="radio" name="sort" id="visited">Most visited</label>
     </fieldset>
+    <div class="export">
+      <span>Export</span>
+      <button type="button" id="export-csv" aria-label="Export as CSV" title="Save the listed pages as a CSV file" disabled>CSV</button>
+      <button type="button" id="export-json" aria-label="Export as JSON" title="Save the listed pages as a JSON file" disabled>JSON</button>
+    </div>
   </div>
 </header>
 <ul id="rows"></ul>

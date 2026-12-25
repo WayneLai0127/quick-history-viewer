@@ -1,3 +1,4 @@
+import { toCsv, toJson } from './lib/export.js';
 import { listed } from './lib/list.js';
 import { renderRows } from './lib/render.js';
 import { itemsOfSite, siteOf, webPages } from './lib/site.js';
@@ -13,12 +14,15 @@ const NO_HISTORY = { site: 'No history for this site', all: 'No history' };
 const search = document.getElementById('search');
 const scopes = document.getElementById('scope').elements;
 const mostVisited = document.getElementById('visited');
+const exportCsv = document.getElementById('export-csv');
+const exportJson = document.getElementById('export-json');
 const chosenScope = () => (scopes.all.checked ? 'all' : 'site');
 
 let tabSite;
 let results = {}; // by scope: { items, partial, failed, slow }, without items while loading
 let query = '';
 let shown;
+let shownRows = [];
 
 // Read once: the popup loses access to the address when the tab moves to another origin.
 async function readTabSite() {
@@ -89,10 +93,12 @@ function show() {
   const next = JSON.stringify([scope, rows]);
   if (next !== shown) {
     shown = next;
+    shownRows = rows;
     const list = document.getElementById('rows');
     list.replaceChildren();
     renderRows(list, rows, { withSite: scope === 'all' });
   }
+  exportCsv.disabled = exportJson.disabled = !rows.length;
 
   let text = '';
   if (loading) text = 'Loading…';
@@ -102,6 +108,13 @@ function show() {
   const message = document.getElementById('message');
   message.textContent = text;
   message.hidden = !text;
+}
+
+function save(name, type, text) {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([text], { type }));
+  link.download = name;
+  link.click();
 }
 
 function applyQuery() {
@@ -117,4 +130,6 @@ document.getElementById('scope').addEventListener('change', () => {
   show();
 });
 document.getElementById('sort').addEventListener('change', show);
+exportCsv.addEventListener('click', () => save('history.csv', 'text/csv;charset=utf-8', toCsv(shownRows)));
+exportJson.addEventListener('click', () => save('history.json', 'application/json', toJson(shownRows)));
 document.addEventListener('DOMContentLoaded', start);
