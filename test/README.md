@@ -34,6 +34,8 @@ test('…', async (t) => {
 | What Chrome recorded | `harness.history(popup, text)` |
 | A tab opened by a click or key | `harness.waitForNewPage(() => popup.keyboard.press('Enter'))` |
 | A file the popup saves | `harness.download(() => popup.click('#export-csv'))` gives `{ name, bytes, text }`. Nothing reaches the real Downloads folder |
+| The message below the rows, `''` while rows are shown | `harness.readMessage(popup)`, `harness.waitForMessage(popup, text)` |
+| Escape as from a real keyboard | `harness.pressEscape(popup)`. Only this one can close the popup. Tried on macOS only. To prove that it arrived, press it again and check that the popup closes |
 | Dark mode | `popup.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }])` |
 | Compare a shown time with the true one | `showsLocalTime(text, ms, timeZone)`. Pass the date and time only: other digits in the text count too |
 

@@ -5,7 +5,6 @@ import { useHarness } from './harness/index.mjs';
 const NO_MATCH = 'No matching pages';
 const hrefs = (rows) => rows.map((row) => row.href);
 const names = (rows) => rows.map((row) => row.text.split('\n')[0]);
-const message = (popup) => popup.$eval('#message', (node) => (node.checkVisibility() ? node.innerText : ''));
 
 async function clear(popup) {
   await popup.click('#search', { count: 3 });
@@ -44,18 +43,18 @@ test('typing filters all pages of the site, and clearing restores the list', asy
   assert.equal(await popup.evaluate(() => document.activeElement.id), 'search');
   await popup.keyboard.type('BLUE');
   assert.deepEqual(hrefs(await harness.readRows(popup)), [url]);
-  assert.equal(await message(popup), '');
+  assert.equal(await harness.readMessage(popup), '');
 
   assert.deepEqual(names(await search(harness, popup, 'sale/42')), ['Everything must go']);
   assert.deepEqual(names(await search(harness, popup, 'shoes blue')), ['Blue Shoes']);
   assert.equal((await search(harness, popup, 'item')).length, 20);
 
   assert.deepEqual(await search(harness, popup, 'nothing like this'), []);
-  assert.equal(await message(popup), NO_MATCH);
+  assert.equal(await harness.readMessage(popup), NO_MATCH);
 
   await clear(popup);
   assert.deepEqual(await harness.readRows(popup), all);
-  assert.equal(await message(popup), '');
+  assert.equal(await harness.readMessage(popup), '');
   assert.equal(await popup.evaluate(() => window.searches), 0);
   assert.deepEqual(harness.popupErrors(popup), []);
 });
@@ -67,7 +66,7 @@ test('typed HTML is only text', async (t) => {
   await harness.waitForRows(popup);
   assert.deepEqual(hrefs(await search(harness, popup, '<b>x</b>')), [url]);
   assert.deepEqual(await search(harness, popup, '<img src=x onerror="window.hit=1"><b>x</b>'), []);
-  assert.equal(await message(popup), NO_MATCH);
+  assert.equal(await harness.readMessage(popup), NO_MATCH);
   assert.equal(await popup.$$eval('img, b', (all) => all.length), 0);
   assert.equal(await popup.evaluate(() => window.hit), undefined);
   assert.deepEqual(harness.popupErrors(popup), []);
@@ -78,9 +77,9 @@ test('typing keeps the message of a list that is empty anyway', async (t) => {
   const url = await harness.visit('shop', '/');
   await (await harness.openPopup()).evaluate((page) => chrome.history.deleteUrl({ url: page }), url);
   const popup = await harness.openPopup();
-  await popup.waitForFunction(() => document.getElementById('message').innerText === 'No history for this site');
+  await harness.waitForMessage(popup, 'No history for this site');
   await search(harness, popup, 'shop');
-  assert.equal(await message(popup), 'No history for this site');
+  assert.equal(await harness.readMessage(popup), 'No history for this site');
 });
 
 test('text typed before the history has loaded, and after a rerun, is applied', async (t) => {
@@ -100,7 +99,7 @@ test('text typed before the history has loaded, and after a rerun, is applied', 
   await popup.reload();
   await popup.waitForFunction(() => window.release);
   assert.deepEqual(await search(harness, popup, 'cart'), []);
-  await popup.waitForFunction(() => document.getElementById('message').innerText === 'Loading…');
+  await harness.waitForMessage(popup, 'Loading…');
   await popup.evaluate(() => window.release());
   assert.deepEqual(hrefs(await harness.waitForRows(popup)), [cart]);
 

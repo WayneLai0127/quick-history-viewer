@@ -11,12 +11,10 @@ const FAILED = 'History could not be loaded';
 
 const hrefs = (rows) => rows.map((row) => row.href);
 const rerun = (popup) => popup.evaluate(() => { document.dispatchEvent(new Event('DOMContentLoaded')); });
-const messageHidden = (popup) => popup.$eval('#message', (node) => node.hidden && node.textContent === '');
 
-// Waits for the message, then checks that it is visible and that no row is left.
+// Waits for the visible message, then checks that no row is left.
 async function expectMessage(harness, popup, text) {
-  await popup.waitForFunction((wanted) => document.getElementById('message').innerText === wanted, { timeout: 10_000 }, text);
-  assert.ok(await popup.$eval('#message', (node) => node.checkVisibility()));
+  await harness.waitForMessage(popup, text);
   assert.deepEqual(await harness.readRows(popup), []);
 }
 
@@ -55,7 +53,7 @@ test('pages of this site show even behind 600 newer pages of a subdomain', async
 async function expectAllSites(harness, popup, urls) {
   const rows = await harness.waitForRows(popup);
   assert.deepEqual(hrefs(rows), urls);
-  assert.ok(await messageHidden(popup));
+  assert.equal(await harness.readMessage(popup), '');
   assert.deepEqual(await popup.$$eval('#scope input', (all) => all.map((node) => [node.id, node.checked, node.disabled, node.parentElement.title])), [
     ['site', false, true, 'This page has no site'],
     ['all', true, false, ''],
@@ -92,7 +90,7 @@ test('the message and the rows replace each other', async (t) => {
   const url = await harness.visit('shop', '/cart', { title: 'Shopping cart' });
   const popup = await harness.openPopup();
   await harness.waitForRows(popup);
-  assert.ok(await messageHidden(popup));
+  assert.equal(await harness.readMessage(popup), '');
 
   await popup.evaluate((page) => chrome.history.deleteUrl({ url: page }), url);
   await rerun(popup);
@@ -101,7 +99,7 @@ test('the message and the rows replace each other', async (t) => {
   await popup.evaluate((page) => chrome.history.addUrl({ url: page }), url);
   await rerun(popup);
   assert.deepEqual(hrefs(await harness.waitForRows(popup)), [url]);
-  assert.ok(await messageHidden(popup));
+  assert.equal(await harness.readMessage(popup), '');
 
   await popup.evaluate(() => {
     chrome.history.search = async () => { throw new Error('search failed'); };
@@ -143,6 +141,6 @@ test('the popup keeps its site when the tab moves to another one', async (t) => 
   assert.deepEqual(hrefs(await harness.waitForRows(popup, (rows) => rows.length === 2)), [added, shop]);
   await popup.type('#search', 'added');
   assert.deepEqual(hrefs(await harness.readRows(popup)), [added]);
-  assert.ok(await messageHidden(popup));
+  assert.equal(await harness.readMessage(popup), '');
   assert.deepEqual(harness.popupErrors(popup), []);
 });

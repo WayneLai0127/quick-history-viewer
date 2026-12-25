@@ -9,7 +9,7 @@ export function contrast(first, second) {
   return (high + 0.05) / (low + 0.05);
 }
 
-// Every visible element with text of its own, with its computed colour, the background behind it and their contrast.
+// Every visible element with text of its own, without text for screen readers only, with its computed colour, the background behind it and their contrast.
 // Throws on what it cannot judge: partly transparent colours, opacity and background images.
 export async function textContrasts(page) {
   const found = await page.evaluate(() => {
@@ -32,7 +32,7 @@ export async function textContrasts(page) {
       return background;
     };
     return [...document.body.querySelectorAll('*')]
-      .filter((element) => element.checkVisibility() && [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.data.trim()))
+      .filter((element) => element.checkVisibility() && getComputedStyle(element).clipPath === 'none' && [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.data.trim()))
       .map((element) => {
         const { rgb, alpha } = parse(getComputedStyle(element).color);
         if (!alpha) throw new Error('Transparent text');

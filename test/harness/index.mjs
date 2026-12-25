@@ -157,6 +157,28 @@ class Harness {
     }
   }
 
+  // The message that can be seen. With rows the element holds their count, for screen readers only.
+  readMessage(popup) {
+    return popup.$eval('#message', (node) => (node.checkVisibility() && getComputedStyle(node).clipPath === 'none' ? node.innerText : ''));
+  }
+
+  async waitForMessage(popup, text, { timeout = 10_000 } = {}) {
+    await popup.waitForFunction((wanted) => {
+      const node = document.getElementById('message');
+      return node.innerText === wanted && node.checkVisibility() && getComputedStyle(node).clipPath === 'none';
+    }, { timeout }, text);
+  }
+
+  // Presses Escape as a real keyboard does. Puppeteer's own key presses never close the popup.
+  async pressEscape(popup) {
+    const nativeVirtualKeyCode = { darwin: 53, linux: 9, win32: 27 }[process.platform];
+    const session = await popup.createCDPSession();
+    for (const type of ['rawKeyDown', 'keyUp']) {
+      await session.send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode })
+        .catch((error) => { if (!popup.isClosed() && !/closed|detached/i.test(error.message)) throw error; });
+    }
+  }
+
   // What Chrome itself recorded, to compare with what the popup shows.
   history(popup, text = '') {
     return popup.evaluate((query) => chrome.history.search({ text: query, startTime: 0, maxResults: 1000 }), text);

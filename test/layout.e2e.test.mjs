@@ -170,7 +170,7 @@ test('text has a contrast of at least 4.5 in light and dark', async (t) => {
     await useScheme(popup, scheme);
     backgrounds.push(await colorOf(popup, 'body', 'backgroundColor'));
     await popup.hover('h1');
-    await check(scheme, 19);
+    await check(scheme, 16);
 
     const background = rgb(backgrounds.at(-1));
     const placeholder = await popup.evaluate(() => getComputedStyle(document.getElementById('search'), '::placeholder').color);
@@ -184,13 +184,13 @@ test('text has a contrast of at least 4.5 in light and dark', async (t) => {
     await popup.$$eval('#site, .export button', (all) => { for (const node of all) node.disabled = true; });
     assert.equal(await colorOf(popup, '#scope label', 'color'), await variable(popup, '--muted'));
     assert.equal(await colorOf(popup, '#export-csv', 'color'), await variable(popup, '--muted'));
-    await check(`${scheme}, disabled controls`, 19);
+    await check(`${scheme}, disabled controls`, 16);
     await popup.$$eval('#site, .export button', (all) => { for (const node of all) node.disabled = false; });
 
     await popup.hover('#rows li');
     assert.equal(await colorOf(popup, '#rows li', 'backgroundColor'), await variable(popup, '--hover'));
     assert.equal(await colorOf(popup, '#rows a', 'color'), await variable(popup, '--accent'));
-    await check(`${scheme}, hovered row`, 19);
+    await check(`${scheme}, hovered row`, 16);
   }
   assert.notEqual(backgrounds[0], backgrounds[1]);
 
@@ -199,11 +199,11 @@ test('text has a contrast of at least 4.5 in light and dark', async (t) => {
       document.getElementById('rows').replaceChildren();
       const node = document.getElementById('message');
       node.textContent = text;
-      node.hidden = false;
+      node.classList.remove('visually-hidden');
     }, message);
     for (const scheme of ['light', 'dark']) {
       await useScheme(popup, scheme);
-      await check(`${scheme}, message`, 12);
+      await check(`${scheme}, message`, 9);
     }
   }
 });
