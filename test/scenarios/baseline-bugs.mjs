@@ -23,7 +23,7 @@ export default async function baselineBugs({ startHarness, clip }) {
   const red = '3px solid #dc2626';
 
   await clip([page, popup], { caption: 'The real toolbar popup, unmodified, opened on shop.localhost.' });
-  await clip([page, popup], { caption: 'Bug 1: the popup shows a different date and time from the page (red outline added by the recorder).' }, () => outline(red, 'Shopping cart'));
+  await clip([page, popup], { caption: 'Bug 1: the popup does not show the time the page was opened (red outline added by the recorder).' }, () => outline(red, 'Shopping cart'));
   await clip([page, popup], { caption: 'Bug 2: HTML in the title is rendered. The tags are gone and the text is bold and italic.' }, () => outline(red, 'guide'));
   await clip([page, popup], { caption: 'Bug 3: the docs.localhost page is listed under shop.localhost because its query mentions it.' }, () => outline(red, 'Docs help page'));
 }
